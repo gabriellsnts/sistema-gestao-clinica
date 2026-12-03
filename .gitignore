@@ -1,0 +1,20 @@
+# IntelliJ IDEA / IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# Compilação Java
+*.class
+out/
+
+# Logs e relatórios gerados em tempo de execução
+*.log
+relatorios/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db

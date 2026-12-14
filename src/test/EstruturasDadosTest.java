@@ -10,14 +10,12 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 
 /**
- * Suíte de testes unitários sem dependências externas para validar contratos,
- * invariantes, casos de borda e exceções das três estruturas de dados do pacote {@code structures}.
+ * Testes unitários das três estruturas de dados do pacote structures,
+ * sem precisar de bibliotecas externas.
  */
 public class EstruturasDadosTest {
 
-    /**
-     * Registro mutável auxiliar para simular remoção lógica sem exclusão física do nó.
-     */
+    // Objeto simples usado apenas nos testes para simular um registro que pode ser inativado.
     private static final class ItemSimulado {
         private final String codigo;
         private String nome;
@@ -50,9 +48,10 @@ public class EstruturasDadosTest {
             if (this == o) {
                 return true;
             }
-            if (!(o instanceof ItemSimulado outro)) {
+            if (!(o instanceof ItemSimulado)) {
                 return false;
             }
+            ItemSimulado outro = (ItemSimulado) o;
             return ativo == outro.ativo
                     && Objects.equals(codigo, outro.codigo)
                     && Objects.equals(nome, outro.nome);
@@ -65,7 +64,7 @@ public class EstruturasDadosTest {
     }
 
     /**
-     * Executa todos os cenários de teste das estruturas de dados.
+     * Roda todos os testes das estruturas de dados.
      *
      * @param args argumentos de linha de comando (não utilizados)
      */

@@ -5,29 +5,20 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.NoSuchElementException;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Estrutura de lista duplamente encadeada genérica que encapsula {@link LinkedList}
- * para expor apenas operações controladas de inserção, busca, atualização, remoção lógica
- * e percurso bidirecional.
+ * Lista duplamente encadeada genérica para manter coleções ordenadas com navegação
+ * nos dois sentidos (do início ao fim e do fim ao início).
  *
- * <p><strong>Decisão de implementação:</strong> o projeto utiliza {@link LinkedList} do JDK
- * (que implementa internamente uma lista duplamente encadeada com ponteiros para o nó anterior
- * e próximo) encapsulada nesta classe para preservar as invariantes da estrutura, impedir
- * modificações arbitrárias externas e documentar explicitamente a complexidade assintótica.</p>
+ * Usa LinkedList do próprio Java por baixo, mas expõe apenas as operações controladas
+ * que o sistema precisa. Assim evitamos modificações soltas na lista e preservamos
+ * duas regras básicas: não aceitar elementos nulos e nunca apagar nós fisicamente
+ * quando a regra pedir apenas inativação lógica.
  *
- * <p><strong>Invariantes:</strong></p>
- * <ul>
- *   <li>Elementos {@code null} não são aceitos em nenhuma operação de inserção ou atualização.</li>
- *   <li>A ordem de inclusão é preservada conforme as inserções no início ou no fim.</li>
- *   <li>A remoção lógica altera apenas o estado do elemento armazenado sem desligar o nó da lista.</li>
- * </ul>
- *
- * @param <T> tipo dos elementos armazenados na lista
+ * @param <T> tipo dos elementos guardados na lista
  */
 public class ListaDuplamenteEncadeada<T> {
 
@@ -35,47 +26,43 @@ public class ListaDuplamenteEncadeada<T> {
 
     /**
      * Cria uma lista duplamente encadeada vazia.
-     *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
+     * Complexidade: O(1).
      */
     public ListaDuplamenteEncadeada() {
         this.elementos = new LinkedList<>();
     }
 
     /**
-     * Insere um elemento no final da lista, preservando a ordem cronológica de inclusão.
+     * Adiciona um elemento no final da lista, mantendo a ordem de cadastro.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)} (acesso direto à cauda da lista duplamente encadeada).</p>
-     *
-     * @param elemento elemento a ser inserido no fim da lista
-     * @throws IllegalArgumentException se {@code elemento} for {@code null}
+     * @param elemento item a ser inserido no fim da lista
+     * @throws IllegalArgumentException se o elemento for nulo
      */
     public void inserirNoFim(T elemento) {
-        validarElementoNaoNulo(elemento, "Não é permitido inserir elemento nulo na lista.");
+        validarNaoNulo(elemento, "Não é permitido inserir elemento nulo na lista.");
         elementos.addLast(elemento);
     }
 
     /**
-     * Insere um elemento no início da lista.
+     * Adiciona um elemento no início da lista.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)} (acesso direto à cabeça da lista duplamente encadeada).</p>
-     *
-     * @param elemento elemento a ser inserido no início da lista
-     * @throws IllegalArgumentException se {@code elemento} for {@code null}
+     * @param elemento item a ser inserido no começo da lista
+     * @throws IllegalArgumentException se o elemento for nulo
      */
     public void inserirNoInicio(T elemento) {
-        validarElementoNaoNulo(elemento, "Não é permitido inserir elemento nulo na lista.");
+        validarNaoNulo(elemento, "Não é permitido inserir elemento nulo na lista.");
         elementos.addFirst(elemento);
     }
 
     /**
-     * Busca o primeiro elemento da lista que satisfaça o critério informado.
+     * Procura e devolve o primeiro elemento que atender ao critério informado.
+     * Complexidade: O(n), onde n é a quantidade de elementos na lista.
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)}, onde {@code n} é a quantidade de elementos na lista.</p>
-     *
-     * @param criterio predicado de busca aplicado sequencialmente do primeiro ao último nó
-     * @return {@link Optional} contendo o primeiro elemento correspondente, ou vazio se não encontrado
-     * @throws IllegalArgumentException se {@code criterio} for {@code null}
+     * @param criterio condição de busca aplicada do início para o fim
+     * @return Optional com o primeiro elemento encontrado, ou vazio se ninguém atender
+     * @throws IllegalArgumentException se o critério for nulo
      */
     public Optional<T> buscarPrimeiro(Predicate<T> criterio) {
         validarNaoNulo(criterio, "O critério de busca não pode ser nulo.");
@@ -88,13 +75,12 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Busca todos os elementos da lista que satisfaçam o critério informado, mantendo a ordem da lista.
+     * Procura todos os elementos que atendem ao critério informado, mantendo a ordem da lista.
+     * Complexidade: O(n).
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)}, onde {@code n} é a quantidade de elementos na lista.</p>
-     *
-     * @param criterio predicado de filtragem aplicado a todos os elementos
-     * @return lista imutável contendo os elementos correspondentes em ordem de inclusão
-     * @throws IllegalArgumentException se {@code criterio} for {@code null}
+     * @param criterio condição de filtro aplicada a cada elemento
+     * @return lista imutável com todos os elementos encontrados
+     * @throws IllegalArgumentException se o critério for nulo
      */
     public List<T> buscarTodos(Predicate<T> criterio) {
         validarNaoNulo(criterio, "O critério de busca não pode ser nulo.");
@@ -108,32 +94,29 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Verifica se existe ao menos um elemento na lista que satisfaça o critério informado.
+     * Verifica se existe ao menos um elemento que atende ao critério informado.
+     * Complexidade: O(n) no pior caso.
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)} no pior caso.</p>
-     *
-     * @param criterio predicado de verificação
-     * @return {@code true} se houver pelo menos um elemento correspondente; {@code false} caso contrário
-     * @throws IllegalArgumentException se {@code criterio} for {@code null}
+     * @param criterio condição de verificação
+     * @return true se encontrar algum elemento correspondente; false caso contrário
+     * @throws IllegalArgumentException se o critério for nulo
      */
     public boolean contem(Predicate<T> criterio) {
         return buscarPrimeiro(criterio).isPresent();
     }
 
     /**
-     * Substitui o primeiro elemento que satisfizer o critério pelo novo elemento informado.
+     * Substitui o primeiro elemento que atender ao critério pelo novo elemento informado.
+     * Complexidade: O(n) para localizar o nó e O(1) para substituir via ListIterator.
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)} para localizar o nó, com substituição {@code O(1)}
-     * diretamente pelo {@link ListIterator}.</p>
-     *
-     * @param criterio     predicado para localizar o elemento alvo
-     * @param novoElemento novo elemento que substituirá o encontrado
-     * @return {@code true} se o elemento foi encontrado e atualizado; {@code false} caso contrário
-     * @throws IllegalArgumentException se {@code criterio} ou {@code novoElemento} for {@code null}
+     * @param criterio     condição para encontrar o elemento que será atualizado
+     * @param novoElemento novo valor que ficará no lugar do antigo
+     * @return true se encontrou e atualizou; false se ninguém atendeu ao critério
+     * @throws IllegalArgumentException se o critério ou o novo elemento for nulo
      */
     public boolean atualizar(Predicate<T> criterio, T novoElemento) {
         validarNaoNulo(criterio, "O critério de atualização não pode ser nulo.");
-        validarElementoNaoNulo(novoElemento, "O novo elemento não pode ser nulo.");
+        validarNaoNulo(novoElemento, "O novo elemento não pode ser nulo.");
 
         ListIterator<T> iterador = elementos.listIterator();
         while (iterador.hasNext()) {
@@ -146,19 +129,14 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Executa uma remoção lógica no primeiro elemento que satisfizer o critério informado,
-     * aplicando a ação de inativação sem remover fisicamente o nó da lista.
+     * Faz a remoção lógica do primeiro elemento encontrado, aplicando uma ação de inativação
+     * sem apagar o nó da lista. Assim o histórico ligado a esse registro continua intacto.
+     * Complexidade: O(n) para buscar o elemento e O(1) para executar a inativação.
      *
-     * <p>Essa abordagem preserva a rastreabilidade histórica exigida pelas regras de negócio
-     * (como manter históricos de atendimento de pacientes inativos).</p>
-     *
-     * <p><strong>Complexidade:</strong> {@code O(n)} para localizar o elemento e {@code O(1)} para aplicar a ação
-     * (assumindo ação em tempo constante).</p>
-     *
-     * @param criterio       predicado para localizar o elemento a ser inativado
-     * @param acaoInativacao operação aplicada ao elemento localizado para marcá-lo como inativo
-     * @return {@code true} se um elemento correspondente foi encontrado e inativado; {@code false} caso contrário
-     * @throws IllegalArgumentException se {@code criterio} ou {@code acaoInativacao} for {@code null}
+     * @param criterio       condição para localizar o registro
+     * @param acaoInativacao ação que marca o registro encontrado como inativo
+     * @return true se encontrou e inativou; false caso contrário
+     * @throws IllegalArgumentException se o critério ou a ação for nula
      */
     public boolean aplicarRemocaoLogica(Predicate<T> criterio, Consumer<T> acaoInativacao) {
         validarNaoNulo(criterio, "O critério de remoção lógica não pode ser nulo.");
@@ -173,14 +151,12 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Obtém o elemento armazenado na posição informada (baseada em zero).
+     * Devolve o elemento que está na posição informada (começando do zero).
+     * Complexidade: O(n).
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)} (otimizado pela {@link LinkedList} para percorrer
-     * a partir da extremidade mais próxima).</p>
-     *
-     * @param indice índice do elemento desejado ({@code 0 <= indice < tamanho()})
-     * @return o elemento na posição solicitada
-     * @throws IndexOutOfBoundsException se o índice estiver fora dos limites válidos
+     * @param indice posição desejada (entre 0 e tamanho() - 1)
+     * @return elemento armazenado nessa posição
+     * @throws IndexOutOfBoundsException se o índice não existir na lista
      */
     public T obterPorIndice(int indice) {
         if (indice < 0 || indice >= elementos.size()) {
@@ -191,11 +167,10 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Percorre a lista do primeiro ao último elemento, retornando uma cópia imutável nessa ordem.
+     * Percorre a lista do primeiro ao último elemento e devolve uma cópia imutável.
+     * Complexidade: O(n).
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)}.</p>
-     *
-     * @return lista imutável com os elementos do início ao fim
+     * @return lista imutável na ordem do início para o fim
      */
     public List<T> listarDoPrimeiroAoUltimo() {
         List<T> resultado = new ArrayList<>(elementos.size());
@@ -207,11 +182,11 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Percorre a lista do último ao primeiro elemento, retornando uma cópia imutável na ordem inversa.
+     * Percorre a lista do último ao primeiro elemento usando o encadeamento reverso,
+     * devolvendo uma cópia imutável nessa ordem.
+     * Complexidade: O(n).
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)} usando o encadeamento reverso via {@link ListIterator}.</p>
-     *
-     * @return lista imutável com os elementos do fim ao início
+     * @return lista imutável na ordem do fim para o início
      */
     public List<T> listarDoUltimoAoPrimeiro() {
         List<T> resultado = new ArrayList<>(elementos.size());
@@ -223,10 +198,8 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Cria um navegador bidirecional posicionado no primeiro elemento da lista,
-     * permitindo avançar e retroceder passo a passo nos dois sentidos.
-     *
-     * <p><strong>Complexidade:</strong> {@code O(1)} para inicialização e para cada passo de navegação.</p>
+     * Cria um navegador interativo começando pelo primeiro elemento da lista.
+     * Complexidade: O(1) para iniciar e O(1) para avançar ou voltar um item.
      *
      * @return navegador posicionado no início da lista
      * @throws NoSuchElementException se a lista estiver vazia
@@ -236,10 +209,8 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Cria um navegador bidirecional posicionado no último elemento da lista,
-     * permitindo retroceder e avançar passo a passo nos dois sentidos.
-     *
-     * <p><strong>Complexidade:</strong> {@code O(1)} para inicialização e para cada passo de navegação.</p>
+     * Cria um navegador interativo começando pelo último elemento da lista.
+     * Complexidade: O(1) para iniciar e O(1) para avançar ou voltar um item.
      *
      * @return navegador posicionado no fim da lista
      * @throws NoSuchElementException se a lista estiver vazia
@@ -249,52 +220,42 @@ public class ListaDuplamenteEncadeada<T> {
     }
 
     /**
-     * Retorna a quantidade atual de nós na lista.
+     * Informa quantos elementos estão guardados na lista.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return número total de elementos armazenados
+     * @return quantidade atual de elementos
      */
     public int tamanho() {
         return elementos.size();
     }
 
     /**
-     * Indica se a lista está vazia.
+     * Verifica se a lista não tem nenhum elemento.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return {@code true} se não houver elementos; {@code false} caso contrário
+     * @return true se estiver vazia; false caso contrário
      */
     public boolean estaVazia() {
         return elementos.isEmpty();
     }
 
-    private void validarElementoNaoNulo(T elemento, String mensagem) {
-        if (elemento == null) {
-            throw new IllegalArgumentException(mensagem);
-        }
-    }
-
-    private void validarNaoNulo(Object objeto, String mensagem) {
-        if (Objects.isNull(objeto)) {
+    private void validarNaoNulo(Object valor, String mensagem) {
+        if (valor == null) {
             throw new IllegalArgumentException(mensagem);
         }
     }
 
     /**
-     * Cursor de navegação interativa nos dois sentidos sobre a lista duplamente encadeada.
+     * Cursor para navegar passo a passo nos dois sentidos da lista.
      *
-     * <p><strong>Decisão de implementação:</strong> no Java, chamadas alternadas de
-     * {@link ListIterator#next()} e {@link ListIterator#previous()} retornam o mesmo elemento
-     * onde o cursor está posicionado. Esta classe controla a última direção de movimento
-     * para garantir que {@link #avancar()} e {@link #voltar()} sempre movam exatamente uma
-     * posição real sem repetir o elemento atual ao inverter o sentido.</p>
+     * No Java, alternar next() e previous() direto no ListIterator faz ele devolver o mesmo
+     * elemento antes de mudar de posição. Para evitar isso no menu do usuário, esta classe
+     * guarda a última direção usada e ajusta o cursor automaticamente na troca de sentido.
      *
-     * <p><strong>Invariante:</strong> não realize inserções estruturais na lista enquanto um navegador
-     * estiver ativo; caso contrário, o iterador subjacente falhará imediatamente (fail-fast).</p>
+     * Regra de uso: não adicione nem remova itens da lista enquanto estiver navegando,
+     * pois o iterador interno interrompe a navegação com erro ao detectar alteração externa.
      *
-     * @param <E> tipo dos elementos navegados
+     * @param <E> tipo dos elementos percorridos pelo navegador
      */
     public static final class NavegadorBidirecional<E> {
 
@@ -325,9 +286,8 @@ public class ListaDuplamenteEncadeada<T> {
         }
 
         /**
-         * Retorna o elemento atualmente selecionado pelo navegador.
-         *
-         * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
+         * Devolve o elemento onde o navegador está parado agora.
+         * Complexidade: O(1).
          *
          * @return elemento atual
          */
@@ -336,22 +296,20 @@ public class ListaDuplamenteEncadeada<T> {
         }
 
         /**
-         * Retorna o índice (baseado em zero) do elemento atualmente selecionado.
+         * Devolve a posição (começando do zero) do elemento atual.
+         * Complexidade: O(1).
          *
-         * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-         *
-         * @return índice do elemento atual
+         * @return índice atual na lista
          */
         public int indiceAtual() {
             return direcao == Direcao.FRENTE ? iterador.previousIndex() : iterador.nextIndex();
         }
 
         /**
-         * Indica se existe um próximo elemento após a posição atual.
+         * Verifica se existe mais algum elemento depois do atual.
+         * Complexidade: O(1).
          *
-         * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-         *
-         * @return {@code true} se houver próximo elemento; {@code false} se estiver no último
+         * @return true se puder avançar; false se já estiver no último
          */
         public boolean temProximo() {
             if (direcao == Direcao.FRENTE) {
@@ -361,17 +319,18 @@ public class ListaDuplamenteEncadeada<T> {
         }
 
         /**
-         * Move o navegador uma posição para frente e retorna o novo elemento atual.
+         * Anda uma posição para frente e devolve o novo elemento atual.
+         * Complexidade: O(1).
          *
-         * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-         *
-         * @return o próximo elemento da lista
-         * @throws NoSuchElementException se o navegador já estiver no último elemento
+         * @return próximo elemento da lista
+         * @throws NoSuchElementException se já estiver no último elemento
          */
         public E avancar() {
             if (!temProximo()) {
                 throw new NoSuchElementException("Não há próximo elemento após a posição atual.");
             }
+            // Ao trocar de trás para frente, o próximo next() ainda aponta para o item atual;
+            // por isso avançamos uma vez para pular ele antes de ir para o seguinte.
             if (direcao == Direcao.TRAS) {
                 iterador.next();
             }
@@ -381,11 +340,10 @@ public class ListaDuplamenteEncadeada<T> {
         }
 
         /**
-         * Indica se existe um elemento anterior antes da posição atual.
+         * Verifica se existe algum elemento antes do atual.
+         * Complexidade: O(1).
          *
-         * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-         *
-         * @return {@code true} se houver elemento anterior; {@code false} se estiver no primeiro
+         * @return true se puder voltar; false se já estiver no primeiro
          */
         public boolean temAnterior() {
             if (direcao == Direcao.TRAS) {
@@ -395,17 +353,18 @@ public class ListaDuplamenteEncadeada<T> {
         }
 
         /**
-         * Move o navegador uma posição para trás e retorna o novo elemento atual.
+         * Volta uma posição para trás e devolve o novo elemento atual.
+         * Complexidade: O(1).
          *
-         * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-         *
-         * @return o elemento anterior da lista
-         * @throws NoSuchElementException se o navegador já estiver no primeiro elemento
+         * @return elemento anterior da lista
+         * @throws NoSuchElementException se já estiver no primeiro elemento
          */
         public E voltar() {
             if (!temAnterior()) {
                 throw new NoSuchElementException("Não há elemento anterior antes da posição atual.");
             }
+            // Ao trocar de frente para trás, o próximo previous() ainda aponta para o item atual;
+            // por isso recuamos uma vez para pular ele antes de pegar o anterior.
             if (direcao == Direcao.FRENTE) {
                 iterador.previous();
             }

@@ -3,49 +3,38 @@ package structures;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.function.Predicate;
 
 /**
- * Estrutura de fila genérica com disciplina estritamente FIFO (First-In, First-Out)
- * que encapsula {@link ArrayDeque} através da interface {@link Queue}.
+ * Fila genérica que segue estritamente a ordem FIFO (o primeiro que entra é o primeiro que sai).
  *
- * <p><strong>Decisão de implementação:</strong> {@link ArrayDeque} é preferida a
- * {@link java.util.LinkedList} para filas puras por apresentar menor sobrecarga de memória
- * (sem alocação de nós individuais) e melhor localidade de cache, mantendo operações
- * nas extremidades em tempo constante.</p>
+ * Usa ArrayDeque por meio da interface Queue do Java porque, para uma fila pura, ela gasta
+ * menos memória do que LinkedList (não cria um objeto de nó para cada item) e garante
+ * operações rápidas nas pontas. Elementos nulos não são aceitos para evitar ambiguidade
+ * ao consultar ou remover itens.
  *
- * <p><strong>Invariantes:</strong></p>
- * <ul>
- *   <li>Toda inclusão ocorre exclusivamente no final da fila ({@link #enfileirar(Object)}).</li>
- *   <li>Toda remoção ocorre exclusivamente pela frente da fila ({@link #desenfileirar()}).</li>
- *   <li>Elementos {@code null} não são aceitos (o que evita ambiguidades na interface {@link Queue}).</li>
- * </ul>
- *
- * @param <T> tipo dos elementos armazenados na fila
+ * @param <T> tipo dos elementos guardados na fila
  */
 public class Fila<T> {
 
     private final Queue<T> elementos;
 
     /**
-     * Cria uma fila FIFO vazia.
-     *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
+     * Cria uma fila vazia.
+     * Complexidade: O(1).
      */
     public Fila() {
         this.elementos = new ArrayDeque<>();
     }
 
     /**
-     * Insere um elemento no final da fila.
+     * Coloca um elemento no final da fila.
+     * Complexidade: O(1) amortizado.
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)} amortizado (redimensionamento ocasional do array circular).</p>
-     *
-     * @param elemento elemento a ser adicionado ao fim da fila
-     * @throws IllegalArgumentException se {@code elemento} for {@code null}
+     * @param elemento item que vai entrar no fim da fila
+     * @throws IllegalArgumentException se o elemento for nulo
      */
     public void enfileirar(T elemento) {
         if (elemento == null) {
@@ -55,11 +44,10 @@ public class Fila<T> {
     }
 
     /**
-     * Remove e retorna o elemento que está na frente da fila.
+     * Retira e devolve o elemento que está na frente da fila.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return o elemento removido da frente da fila
+     * @return elemento que estava na frente da fila
      * @throws NoSuchElementException se a fila estiver vazia
      */
     public T desenfileirar() {
@@ -71,11 +59,10 @@ public class Fila<T> {
     }
 
     /**
-     * Consulta o elemento que está na frente da fila sem removê-lo.
+     * Mostra quem está na frente da fila sem retirar da fila.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return o elemento na frente da fila
+     * @return primeiro elemento da fila
      * @throws NoSuchElementException se a fila estiver vazia
      */
     public T consultarFrente() {
@@ -87,31 +74,26 @@ public class Fila<T> {
     }
 
     /**
-     * Consulta o elemento na frente da fila de forma segura sem lançar exceção quando vazia.
+     * Mostra quem está na frente da fila sem lançar exceção caso esteja vazia.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return {@link Optional} com o elemento da frente, ou vazio se a fila estiver vazia
+     * @return Optional com o primeiro elemento, ou vazio se não houver ninguém na fila
      */
     public Optional<T> consultarFrenteOpcional() {
         return Optional.ofNullable(elementos.peek());
     }
 
     /**
-     * Verifica se existe algum elemento na fila que satisfaça o critério informado,
-     * sem alterar a ordem nem remover itens.
+     * Verifica se algum item da fila atende ao critério informado, sem alterar a fila.
+     * Útil, por exemplo, para impedir que um paciente entre em duas filas ao mesmo tempo.
+     * Complexidade: O(n), onde n é o tamanho da fila.
      *
-     * <p>Útil para regras de negócio como impedir que um paciente entre em duas filas
-     * simultaneamente.</p>
-     *
-     * <p><strong>Complexidade:</strong> {@code O(n)} no pior caso, onde {@code n} é o tamanho da fila.</p>
-     *
-     * @param criterio predicado de verificação aplicado aos elementos da fila
-     * @return {@code true} se algum elemento atender ao critério; {@code false} caso contrário
-     * @throws IllegalArgumentException se {@code criterio} for {@code null}
+     * @param criterio condição de verificação aplicada aos elementos da fila
+     * @return true se encontrar algum item correspondente; false caso contrário
+     * @throws IllegalArgumentException se o critério for nulo
      */
     public boolean contem(Predicate<T> criterio) {
-        if (Objects.isNull(criterio)) {
+        if (criterio == null) {
             throw new IllegalArgumentException("O critério de verificação não pode ser nulo.");
         }
         for (T elemento : elementos) {
@@ -123,34 +105,31 @@ public class Fila<T> {
     }
 
     /**
-     * Retorna uma cópia imutável dos elementos da fila na ordem de atendimento (da frente para o fim),
-     * sem modificar a fila original.
+     * Devolve uma cópia imutável dos itens da fila na ordem da frente para o fim,
+     * sem remover ninguém.
+     * Complexidade: O(n).
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)}.</p>
-     *
-     * @return lista imutável com os elementos atualmente enfileirados
+     * @return lista imutável com os elementos atualmente na fila
      */
     public List<T> listarElementos() {
         return List.copyOf(elementos);
     }
 
     /**
-     * Retorna a quantidade atual de elementos aguardando na fila.
+     * Informa quantos elementos estão na fila agora.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return tamanho atual da fila
+     * @return quantidade de elementos na fila
      */
     public int tamanho() {
         return elementos.size();
     }
 
     /**
-     * Indica se a fila está vazia.
+     * Verifica se a fila está vazia.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return {@code true} se não houver elementos na fila; {@code false} caso contrário
+     * @return true se não houver elementos; false caso contrário
      */
     public boolean estaVazia() {
         return elementos.isEmpty();

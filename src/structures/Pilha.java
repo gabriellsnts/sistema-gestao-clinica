@@ -7,45 +7,33 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 
 /**
- * Estrutura de pilha genérica com disciplina estritamente LIFO (Last-In, First-Out)
- * que encapsula {@link ArrayDeque} através da interface {@link Deque}.
+ * Pilha genérica que segue estritamente a ordem LIFO (o último que entra é o primeiro que sai).
  *
- * <p><strong>Decisão de implementação:</strong> conforme recomendação oficial da documentação
- * do Java, optou-se por {@link ArrayDeque} via {@link Deque} em vez da classe legada
- * {@link java.util.Stack}. A classe {@code Stack} herda de {@link java.util.Vector},
- * impondo sincronização desnecessária em ambiente single-thread e expondo operações por índice
- * que quebram o encapsulamento LIFO. O encapsulamento atual garante que apenas operações
- * no topo sejam acessíveis.</p>
+ * Usa ArrayDeque através da interface Deque em vez da classe antiga Stack do Java.
+ * A documentação oficial do Java recomenda essa escolha porque Stack herda de Vector
+ * (sincronização desnecessária aqui) e libera acesso por índice, o que quebraria a
+ * regra da pilha de mexer apenas no topo. Elementos nulos não são aceitos.
  *
- * <p><strong>Invariantes:</strong></p>
- * <ul>
- *   <li>Toda inserção ocorre exclusivamente no topo da pilha ({@link #empilhar(Object)}).</li>
- *   <li>Toda remoção ocorre exclusivamente pelo topo da pilha ({@link #desempilhar()}).</li>
- *   <li>Elementos {@code null} não são aceitos.</li>
- * </ul>
- *
- * @param <T> tipo dos elementos armazenados na pilha
+ * @param <T> tipo dos elementos guardados na pilha
  */
 public class Pilha<T> {
 
     private final Deque<T> elementos;
 
     /**
-     * Cria uma pilha LIFO vazia.
-     *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
+     * Cria uma pilha vazia.
+     * Complexidade: O(1).
      */
     public Pilha() {
         this.elementos = new ArrayDeque<>();
     }
 
     /**
-     * Insere um elemento no topo da pilha.
+     * Coloca um elemento no topo da pilha.
+     * Complexidade: O(1) amortizado.
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)} amortizado.</p>
-     *
-     * @param elemento elemento a ser empilhado
-     * @throws IllegalArgumentException se {@code elemento} for {@code null}
+     * @param elemento item que vai para o topo da pilha
+     * @throws IllegalArgumentException se o elemento for nulo
      */
     public void empilhar(T elemento) {
         if (elemento == null) {
@@ -55,11 +43,10 @@ public class Pilha<T> {
     }
 
     /**
-     * Remove e retorna o elemento localizado no topo da pilha (operação mais recente).
+     * Retira e devolve o elemento do topo da pilha (o registro mais recente).
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return o elemento removido do topo da pilha
+     * @return elemento que estava no topo da pilha
      * @throws NoSuchElementException se a pilha estiver vazia
      */
     public T desempilhar() {
@@ -70,11 +57,10 @@ public class Pilha<T> {
     }
 
     /**
-     * Consulta o elemento no topo da pilha sem removê-lo.
+     * Mostra quem está no topo da pilha sem retirar da pilha.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return o elemento atualmente no topo
+     * @return elemento atual do topo
      * @throws NoSuchElementException se a pilha estiver vazia
      */
     public T consultarTopo() {
@@ -86,32 +72,29 @@ public class Pilha<T> {
     }
 
     /**
-     * Consulta o elemento no topo da pilha de forma segura sem lançar exceção quando vazia.
+     * Mostra o elemento do topo sem lançar exceção caso a pilha esteja vazia.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return {@link Optional} com o elemento do topo, ou vazio se a pilha estiver vazia
+     * @return Optional com o elemento do topo, ou vazio se a pilha estiver vazia
      */
     public Optional<T> consultarTopoOpcional() {
         return Optional.ofNullable(elementos.peek());
     }
 
     /**
-     * Retorna uma cópia imutável dos elementos da pilha ordenados do topo (mais recente)
-     * para a base (mais antigo), sem alterar o estado da pilha.
+     * Devolve uma cópia imutável dos itens da pilha, do topo (mais recente)
+     * até a base (mais antigo), sem alterar a pilha.
+     * Complexidade: O(n), onde n é o tamanho da pilha.
      *
-     * <p><strong>Complexidade:</strong> {@code O(n)}, onde {@code n} é a quantidade de elementos na pilha.</p>
-     *
-     * @return lista imutável do topo para a base
+     * @return lista imutável ordenada do topo para a base
      */
     public List<T> listarDoTopoParaBase() {
         return List.copyOf(elementos);
     }
 
     /**
-     * Retorna a quantidade atual de elementos na pilha.
-     *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
+     * Informa quantos elementos estão guardados na pilha.
+     * Complexidade: O(1).
      *
      * @return tamanho atual da pilha
      */
@@ -120,11 +103,10 @@ public class Pilha<T> {
     }
 
     /**
-     * Indica se a pilha está vazia.
+     * Verifica se a pilha está vazia.
+     * Complexidade: O(1).
      *
-     * <p><strong>Complexidade:</strong> {@code O(1)}.</p>
-     *
-     * @return {@code true} se não houver elementos na pilha; {@code false} caso contrário
+     * @return true se não houver elementos; false caso contrário
      */
     public boolean estaVazia() {
         return elementos.isEmpty();

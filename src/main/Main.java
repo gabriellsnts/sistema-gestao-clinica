@@ -3,9 +3,8 @@ package main;
 /**
  * Ponto de entrada do Sistema Integrado de Gestão de Atendimento em uma Clínica.
  *
- * <p>Projeto da disciplina Algoritmos e Estruturas de Dados I (IFS — Bacharelado em
- * Sistemas de Informação, Grupo 1). Responsável por inicializar os serviços, carregar
- * os dados de demonstração (quando aplicável) e acionar a interface de console.</p>
+ * Projeto da disciplina Algoritmos e Estruturas de Dados I (IFS — Bacharelado em
+ * Sistemas de Informação, Grupo 1). Inicia a aplicação e chama o menu de console.
  */
 public class Main {
 

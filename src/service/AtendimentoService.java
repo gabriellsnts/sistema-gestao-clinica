@@ -76,7 +76,7 @@ public class AtendimentoService {
         }
 
         Especialidade especialidade = buscarEspecialidade(codigoEspecialidade);
-        if (!especialidade.isAtivo()) {
+        if (!especialidade.isAtiva()) {
             throw new RegraNegocioException("Não é possível registrar chegada para uma especialidade inativa.");
         }
 

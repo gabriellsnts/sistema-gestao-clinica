@@ -1,3 +1,4 @@
+
 package model;
 
 import enums.StatusAgendamento;
@@ -12,18 +13,48 @@ import java.util.Objects;
  */
 public class Agendamento {
 
-    private static final DateTimeFormatter FORMATADOR_DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter FORMATADOR_DATA_HORA =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final String codigo;
     private final Paciente paciente;
     private final Profissional profissional;
     private final Especialidade especialidade;
+
     private LocalDateTime dataHora;
     private StatusAgendamento status;
     private String motivoCancelamento;
     private LocalDateTime dataHoraCancelamento;
     private String motivoUltimaAlteracao;
     private LocalDateTime dataHoraUltimaAlteracao;
+
+    /**
+     * Representa uma cópia dos dados de um agendamento antes de uma alteração.
+     * É utilizada para restaurar o estado anterior durante o desfazer.
+     */
+    public static final class EstadoAnterior {
+
+        private final LocalDateTime dataHora;
+        private final StatusAgendamento status;
+        private final String motivoCancelamento;
+        private final LocalDateTime dataHoraCancelamento;
+        private final String motivoUltimaAlteracao;
+        private final LocalDateTime dataHoraUltimaAlteracao;
+
+        /**
+         * Cria uma cópia dos dados anteriores do agendamento.
+         *
+         * @param agendamento agendamento cujos dados serão copiados
+         */
+        private EstadoAnterior(Agendamento agendamento) {
+            this.dataHora = agendamento.dataHora;
+            this.status = agendamento.status;
+            this.motivoCancelamento = agendamento.motivoCancelamento;
+            this.dataHoraCancelamento = agendamento.dataHoraCancelamento;
+            this.motivoUltimaAlteracao = agendamento.motivoUltimaAlteracao;
+            this.dataHoraUltimaAlteracao = agendamento.dataHoraUltimaAlteracao;
+        }
+    }
 
     /**
      * Cria um agendamento confirmado (status inicial AGENDADO).
@@ -41,15 +72,32 @@ public class Agendamento {
             Profissional profissional,
             Especialidade especialidade,
             LocalDateTime dataHora) {
-        this.codigo = ValidacoesModelo.exigirTexto(codigo, "O código do agendamento é obrigatório.");
-        this.paciente = ValidacoesModelo.exigirNaoNulo(paciente, "O paciente do agendamento é obrigatório.");
-        this.profissional = ValidacoesModelo.exigirNaoNulo(profissional, "O profissional do agendamento é obrigatório.");
-        this.especialidade = ValidacoesModelo.exigirNaoNulo(especialidade, "A especialidade do agendamento é obrigatória.");
+
+        // Valida os dados obrigatórios do agendamento.
+        this.codigo = ValidacoesModelo.exigirTexto(
+                codigo, "O código do agendamento é obrigatório.");
+
+        this.paciente = ValidacoesModelo.exigirNaoNulo(
+                paciente, "O paciente do agendamento é obrigatório.");
+
+        this.profissional = ValidacoesModelo.exigirNaoNulo(
+                profissional, "O profissional do agendamento é obrigatório.");
+
+        this.especialidade = ValidacoesModelo.exigirNaoNulo(
+                especialidade, "A especialidade do agendamento é obrigatória.");
+
+        // Verifica se a especialidade corresponde à atuação do profissional.
         if (!profissional.getEspecialidade().equals(especialidade)) {
             throw new IllegalArgumentException(
-                    "O profissional " + profissional.getNome() + " não atua na especialidade " + especialidade.getNome() + ".");
+                    "O profissional " + profissional.getNome()
+                            + " não atua na especialidade "
+                            + especialidade.getNome() + ".");
         }
-        this.dataHora = ValidacoesModelo.exigirNaoNulo(dataHora, "A data e horário do agendamento são obrigatórios.");
+
+        this.dataHora = ValidacoesModelo.exigirNaoNulo(
+                dataHora, "A data e horário do agendamento são obrigatórios.");
+
+        // Todo novo agendamento começa com status AGENDADO.
         this.status = StatusAgendamento.AGENDADO;
     }
 
@@ -59,14 +107,29 @@ public class Agendamento {
      * @param novaDataHora      nova data e horário
      * @param dataHoraAlteracao data e hora simulada da alteração
      * @param motivo            motivo opcional da remarcação
-     * @throws IllegalStateException    se o agendamento não estiver AGENDADO
+     * @throws IllegalStateException se o agendamento não estiver AGENDADO
      * @throws IllegalArgumentException se as datas forem nulas
      */
-    public void reagendar(LocalDateTime novaDataHora, LocalDateTime dataHoraAlteracao, String motivo) {
+    public void reagendar(
+            LocalDateTime novaDataHora,
+            LocalDateTime dataHoraAlteracao,
+            String motivo) {
+
+        // Verifica se o agendamento ainda está ativo.
         exigirStatusAgendado("reagendar");
-        this.dataHora = ValidacoesModelo.exigirNaoNulo(novaDataHora, "A nova data/hora do agendamento é obrigatória.");
-        this.dataHoraUltimaAlteracao = ValidacoesModelo.exigirNaoNulo(
-                dataHoraAlteracao, "A data/hora da alteração é obrigatória.");
+
+        // Valida os dados antes de modificar o agendamento.
+        LocalDateTime novaDataValidada = ValidacoesModelo.exigirNaoNulo(
+                novaDataHora,
+                "A nova data/hora do agendamento é obrigatória.");
+
+        LocalDateTime dataAlteracaoValidada = ValidacoesModelo.exigirNaoNulo(
+                dataHoraAlteracao,
+                "A data/hora da alteração é obrigatória.");
+
+        // Atualiza os dados somente depois de todas as validações.
+        this.dataHora = novaDataValidada;
+        this.dataHoraUltimaAlteracao = dataAlteracaoValidada;
         this.motivoUltimaAlteracao = ValidacoesModelo.normalizarOpcional(motivo);
     }
 
@@ -75,14 +138,25 @@ public class Agendamento {
      *
      * @param motivo               motivo obrigatório do cancelamento
      * @param dataHoraCancelamento data e hora simulada do cancelamento
-     * @throws IllegalStateException    se o agendamento não estiver AGENDADO
+     * @throws IllegalStateException se o agendamento não estiver AGENDADO
      * @throws IllegalArgumentException se o motivo estiver vazio ou a data for nula
      */
     public void cancelar(String motivo, LocalDateTime dataHoraCancelamento) {
+
+        // Verifica se o agendamento ainda pode ser cancelado.
         exigirStatusAgendado("cancelar");
-        this.motivoCancelamento = ValidacoesModelo.exigirTexto(motivo, "O motivo do cancelamento é obrigatório.");
-        this.dataHoraCancelamento = ValidacoesModelo.exigirNaoNulo(
-                dataHoraCancelamento, "A data/hora do cancelamento é obrigatória.");
+
+        // Valida todos os dados antes de alterar o estado.
+        String motivoValidado = ValidacoesModelo.exigirTexto(
+                motivo, "O motivo do cancelamento é obrigatório.");
+
+        LocalDateTime dataCancelamentoValidada = ValidacoesModelo.exigirNaoNulo(
+                dataHoraCancelamento,
+                "A data/hora do cancelamento é obrigatória.");
+
+        // Registra os dados do cancelamento.
+        this.motivoCancelamento = motivoValidado;
+        this.dataHoraCancelamento = dataCancelamentoValidada;
         this.status = StatusAgendamento.CANCELADO;
     }
 
@@ -92,13 +166,95 @@ public class Agendamento {
      * @throws IllegalStateException se o agendamento não estiver CANCELADO
      */
     public void reabrirAgendamento() {
+
+        // Só permite reabrir um agendamento que foi cancelado.
         if (status != StatusAgendamento.CANCELADO) {
             throw new IllegalStateException(
-                    "Só é possível reabrir um agendamento cancelado. Status atual: " + status.getDescricao() + ".");
+                    "Só é possível reabrir um agendamento cancelado. Status atual: "
+                            + status.getDescricao() + ".");
         }
+
+        // Recupera o status e limpa os dados do cancelamento.
         this.status = StatusAgendamento.AGENDADO;
         this.motivoCancelamento = null;
         this.dataHoraCancelamento = null;
+    }
+
+    /**
+     * Desfaz a criação de um agendamento, mantendo seu registro
+     * na lista para preservar o histórico da clínica.
+     *
+     * @throws IllegalStateException se o agendamento não estiver AGENDADO
+     */
+    public void desfazerAgendamento() {
+
+        // Só permite desfazer um agendamento ainda ativo.
+        exigirStatusAgendado("desfazer");
+
+        // Altera o estado sem remover o registro da lista.
+        this.status = StatusAgendamento.DESFEITO;
+    }
+
+    /**
+     * Restaura a data e o horário anteriores de um reagendamento.
+     *
+     * @param dataAnterior data e horário que estavam marcados anteriormente
+     * @throws IllegalArgumentException se a data anterior for nula
+     * @throws IllegalStateException se o agendamento não estiver AGENDADO
+     */
+    public void restaurarDataHora(LocalDateTime dataAnterior) {
+
+        // A restauração só pode ocorrer em um agendamento ativo.
+        exigirStatusAgendado("restaurar a data e horário");
+
+        // Recupera a data e o horário anteriores.
+        this.dataHora = ValidacoesModelo.exigirNaoNulo(
+                dataAnterior,
+                "A data anterior do agendamento é obrigatória.");
+
+        // Limpa os dados da última alteração desfeita.
+        this.motivoUltimaAlteracao = null;
+        this.dataHoraUltimaAlteracao = null;
+    }
+
+    /**
+     * Cria uma cópia do estado atual do agendamento.
+     *
+     * @return cópia dos dados atuais do agendamento
+     */
+    public EstadoAnterior capturarEstadoAnterior() {
+
+        // Guarda todos os dados necessários para uma possível restauração.
+        return new EstadoAnterior(this);
+    }
+
+    /**
+     * Restaura os dados de um agendamento para seu estado anterior.
+     *
+     * @param estadoAnterior estado que deverá ser recuperado
+     * @throws IllegalArgumentException se o estado for nulo
+     */
+    public void restaurarEstadoAnterior(EstadoAnterior estadoAnterior) {
+
+        // Verifica se o estado recebido é válido.
+        if (estadoAnterior == null) {
+            throw new IllegalArgumentException(
+                    "O estado anterior do agendamento é obrigatório.");
+        }
+
+        // Recupera a data e o horário.
+        this.dataHora = estadoAnterior.dataHora;
+
+        // Recupera o status anterior.
+        this.status = estadoAnterior.status;
+
+        // Recupera os dados de cancelamento.
+        this.motivoCancelamento = estadoAnterior.motivoCancelamento;
+        this.dataHoraCancelamento = estadoAnterior.dataHoraCancelamento;
+
+        // Recupera os dados da última alteração.
+        this.motivoUltimaAlteracao = estadoAnterior.motivoUltimaAlteracao;
+        this.dataHoraUltimaAlteracao = estadoAnterior.dataHoraUltimaAlteracao;
     }
 
     /**
@@ -107,7 +263,11 @@ public class Agendamento {
      * @throws IllegalStateException se o agendamento não estiver AGENDADO
      */
     public void marcarConcluido() {
+
+        // Verifica se o agendamento está ativo.
         exigirStatusAgendado("concluir");
+
+        // Atualiza o status para CONCLUIDO.
         this.status = StatusAgendamento.CONCLUIDO;
     }
 
@@ -117,7 +277,11 @@ public class Agendamento {
      * @throws IllegalStateException se o agendamento não estiver AGENDADO
      */
     public void marcarFalta() {
+
+        // Verifica se o agendamento está ativo.
         exigirStatusAgendado("registrar falta");
+
+        // Atualiza o status para FALTOU.
         this.status = StatusAgendamento.FALTOU;
     }
 
@@ -220,35 +384,68 @@ public class Agendamento {
         return dataHoraUltimaAlteracao;
     }
 
+    /**
+     * Verifica se o agendamento está com status AGENDADO.
+     *
+     * @param acao descrição da ação que está sendo realizada
+     * @throws IllegalStateException se o status não for AGENDADO
+     */
     private void exigirStatusAgendado(String acao) {
+
+        // Impede operações em agendamentos que não estejam ativos.
         if (status != StatusAgendamento.AGENDADO) {
             throw new IllegalStateException(
-                    "Não é possível " + acao + " um agendamento com status " + status.getDescricao() + ".");
+                    "Não é possível " + acao
+                            + " um agendamento com status "
+                            + status.getDescricao() + ".");
         }
     }
 
+    /**
+     * Compara dois agendamentos pelo código único.
+     *
+     * @param o objeto utilizado na comparação
+     * @return true se os códigos forem iguais
+     */
     @Override
     public boolean equals(Object o) {
+
+        // Verifica se são exatamente o mesmo objeto.
         if (this == o) {
             return true;
         }
+
+        // Verifica se o objeto é um agendamento.
         if (!(o instanceof Agendamento)) {
             return false;
         }
+
+        // Compara os códigos dos agendamentos.
         Agendamento outro = (Agendamento) o;
         return Objects.equals(codigo, outro.codigo);
     }
 
+    /**
+     * Gera o código hash do agendamento com base em seu identificador.
+     *
+     * @return código hash do agendamento
+     */
     @Override
     public int hashCode() {
         return Objects.hash(codigo);
     }
 
+    /**
+     * Retorna uma representação textual do agendamento.
+     *
+     * @return dados principais do agendamento formatados
+     */
     @Override
     public String toString() {
         return codigo + " | " + dataHora.format(FORMATADOR_DATA_HORA)
                 + " | Paciente: " + paciente.getNome()
                 + " | Profissional: " + profissional.getNome()
-                + " (" + especialidade.getNome() + ") | " + status.getDescricao();
+                + " (" + especialidade.getNome() + ") | "
+                + status.getDescricao();
     }
 }

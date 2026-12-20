@@ -1,3 +1,4 @@
+
 package enums;
 
 /**
@@ -15,16 +16,21 @@ public enum StatusAgendamento {
     CONCLUIDO("Concluído"),
 
     /** Paciente não compareceu à consulta agendada. */
-    FALTOU("Faltou");
+    FALTOU("Faltou"),
 
+    /** Agendamento desfeito por meio do histórico de operações. */
+    DESFEITO("Desfeito");
+
+    // Descrição legível do estado do agendamento.
     private final String descricao;
 
+    // Inicializa cada estado com sua descrição.
     StatusAgendamento(String descricao) {
         this.descricao = descricao;
     }
 
     /**
-     * Verifica se este status ainda bloqueia o horário do profissional na agenda.
+     * Verifica se este status ainda bloqueia o horário do profissional.
      *
      * @return true apenas quando o status for AGENDADO
      */

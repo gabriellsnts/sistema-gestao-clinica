@@ -245,7 +245,7 @@ public class MenuAtendimentoConsole {
     }
 
     private void fluxoDesfazerOperacao() {
-        Optional<OperacaoHistorico> ultima = historicoService.consultarUltimaOperacao();
+        Optional<OperacaoHistorico> ultima = historicoService.consultarUltimaOperacaoOpcional();
         if (ultima.isEmpty()) {
             System.out.println("Não há operações registradas para desfazer.");
             return;

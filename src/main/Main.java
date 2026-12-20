@@ -1,33 +1,33 @@
-
 package main;
 
 import model.Agendamento;
 import model.Especialidade;
-import model.OperacaoHistorico;
 import model.Paciente;
 import model.Profissional;
-
 import service.AgendamentoService;
+import service.AtendimentoService;
+import service.EspecialidadeService;
 import service.HistoricoService;
-
+import service.PacienteService;
+import service.ProfissionalService;
+import service.RelatorioService;
 import structures.ListaDuplamenteEncadeada;
-import structures.Pilha;
-
 import ui.MenuAgendamento;
-
+import ui.MenuAtendimentoConsole;
+import ui.MenuEspecialidade;
+import ui.MenuPaciente;
+import ui.MenuProfissional;
 import util.GeradorCodigo;
 import util.RelogioSimulado;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Scanner;
 
 /**
  * Ponto de entrada do Sistema Integrado de Gestão de Atendimento em uma Clínica.
  *
  * Projeto da disciplina Algoritmos e Estruturas de Dados I (IFS).
- * Inicializa as estruturas, os serviços e o menu da aplicação.
+ * Inicializa as estruturas, os serviços e o menu principal da aplicação (RF28).
  */
 public class Main {
 
@@ -37,65 +37,143 @@ public class Main {
      * @param args argumentos de linha de comando
      */
     public static void main(String[] args) {
-
-        // Exibe o cabeçalho do sistema.
         System.out.println("============================================================");
         System.out.println("  Sistema Integrado de Gestão de Atendimento em uma Clínica ");
         System.out.println("============================================================");
 
-        // Inicializa as estruturas de dados compartilhadas.
-        ListaDuplamenteEncadeada<Agendamento> agendamentos =
-                new ListaDuplamenteEncadeada<>();
+        ListaDuplamenteEncadeada<Paciente> pacientes = new ListaDuplamenteEncadeada<>();
+        ListaDuplamenteEncadeada<Especialidade> especialidades = new ListaDuplamenteEncadeada<>();
+        ListaDuplamenteEncadeada<Profissional> profissionais = new ListaDuplamenteEncadeada<>();
+        ListaDuplamenteEncadeada<Agendamento> agendamentos = new ListaDuplamenteEncadeada<>();
 
-        Pilha<OperacaoHistorico> pilhaHistorico =
-                new Pilha<>();
-
-        // Inicializa os componentes de apoio.
         GeradorCodigo geradorCodigo = new GeradorCodigo();
+        RelogioSimulado relogio = new RelogioSimulado(LocalDateTime.now());
 
-        RelogioSimulado relogio = new RelogioSimulado(
-                LocalDateTime.now()
-        );
-
-        // Inicializa o serviço de histórico.
         HistoricoService historicoService = new HistoricoService(
-                pilhaHistorico,
+                pacientes,
+                agendamentos,
                 geradorCodigo,
-                relogio
-        );
+                relogio);
 
-        // Inicializa o serviço de agendamentos.
+        EspecialidadeService especialidadeService = new EspecialidadeService(
+                especialidades,
+                historicoService);
+
+        ProfissionalService profissionalService = new ProfissionalService(
+                profissionais,
+                especialidades,
+                historicoService);
+
+        PacienteService pacienteService = new PacienteService(
+                pacientes,
+                historicoService);
+
         AgendamentoService agendamentoService = new AgendamentoService(
                 agendamentos,
                 geradorCodigo,
                 relogio,
-                historicoService
-        );
+                historicoService);
 
-        // Cria as listas compartilhadas de cadastros.
-        List<Paciente> pacientes = new ArrayList<>();
-        List<Profissional> profissionais = new ArrayList<>();
-        List<Especialidade> especialidades = new ArrayList<>();
+        AtendimentoService atendimentoService = new AtendimentoService(
+                pacientes,
+                especialidades,
+                profissionais,
+                agendamentos,
+                historicoService,
+                geradorCodigo,
+                relogio);
 
-        // Inicializa o leitor de entradas do usuário.
+        RelatorioService relatorioService = new RelatorioService(
+                pacientes,
+                especialidades,
+                agendamentos,
+                atendimentoService);
+
         Scanner scanner = new Scanner(System.in);
 
-        // Inicializa o menu de agendamentos.
+        MenuPaciente menuPaciente = new MenuPaciente(pacienteService, geradorCodigo, scanner);
+        MenuEspecialidade menuEspecialidade = new MenuEspecialidade(especialidadeService, geradorCodigo, scanner);
+        MenuProfissional menuProfissional = new MenuProfissional(
+                profissionalService,
+                especialidadeService,
+                menuEspecialidade,
+                geradorCodigo,
+                scanner);
         MenuAgendamento menuAgendamento = new MenuAgendamento(
                 agendamentoService,
                 pacientes,
                 profissionais,
                 especialidades,
-                scanner
-        );
+                scanner);
+        MenuAtendimentoConsole menuAtendimento = new MenuAtendimentoConsole(
+                scanner,
+                atendimentoService,
+                historicoService,
+                relatorioService,
+                relogio);
 
         System.out.println("\nSistema iniciado com sucesso!");
-
-        // Exibe o menu de agendamentos.
-        menuAgendamento.exibir();
+        exibirMenuPrincipal(
+                scanner,
+                relogio,
+                menuPaciente,
+                menuProfissional,
+                menuEspecialidade,
+                menuAgendamento,
+                menuAtendimento);
 
         System.out.println("\nSistema encerrado.");
-
         scanner.close();
+    }
+
+    private static void exibirMenuPrincipal(
+            Scanner scanner,
+            RelogioSimulado relogio,
+            MenuPaciente menuPaciente,
+            MenuProfissional menuProfissional,
+            MenuEspecialidade menuEspecialidade,
+            MenuAgendamento menuAgendamento,
+            MenuAtendimentoConsole menuAtendimento) {
+        int opcao = -1;
+        while (opcao != 0) {
+            System.out.println("\n============================================================");
+            System.out.println("  MENU PRINCIPAL | " + relogio.formatarAgora());
+            System.out.println("============================================================");
+            System.out.println("1 - Pacientes (Cadastro, consulta, listagem, inativação)");
+            System.out.println("2 - Profissionais (Cadastro, disponibilidade, especialidade)");
+            System.out.println("3 - Especialidades (Cadastro e gerenciamento)");
+            System.out.println("4 - Agendamentos (Consultas, agenda, reagendamento, cancelamento)");
+            System.out.println("5 - Atendimento, Filas, Histórico e Relatórios");
+            System.out.println("0 - Sair");
+            System.out.print("Escolha uma opção: ");
+
+            try {
+                opcao = Integer.parseInt(scanner.nextLine().trim());
+            } catch (NumberFormatException erro) {
+                opcao = -1;
+            }
+
+            switch (opcao) {
+                case 1:
+                    menuPaciente.exibir();
+                    break;
+                case 2:
+                    menuProfissional.exibir();
+                    break;
+                case 3:
+                    menuEspecialidade.exibir();
+                    break;
+                case 4:
+                    menuAgendamento.exibir();
+                    break;
+                case 5:
+                    menuAtendimento.exibirMenu();
+                    break;
+                case 0:
+                    break;
+                default:
+                    System.out.println("Opção inválida. Escolha um número do menu.");
+            }
+        }
     }
 }

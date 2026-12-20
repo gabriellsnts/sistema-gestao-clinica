@@ -6,6 +6,7 @@ import model.Especialidade;
 import model.Paciente;
 import model.Profissional;
 import service.AgendamentoService;
+import structures.ListaDuplamenteEncadeada;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,6 +27,8 @@ public class MenuAgendamento {
     private final List<Paciente> pacientes;
     private final List<Profissional> profissionais;
     private final List<Especialidade> especialidades;
+    private final ListaDuplamenteEncadeada<Paciente> listaPacientes;
+    private final ListaDuplamenteEncadeada<Profissional> listaProfissionais;
     private final Scanner scanner;
 
     // Formato utilizado para leitura de datas e horários.
@@ -59,6 +62,40 @@ public class MenuAgendamento {
         this.pacientes = pacientes;
         this.profissionais = profissionais;
         this.especialidades = especialidades;
+        this.listaPacientes = null;
+        this.listaProfissionais = null;
+        this.scanner = scanner;
+    }
+
+    /**
+     * Inicializa o menu de agendamentos integrado às listas duplamente encadeadas do sistema.
+     *
+     * @param service        serviço responsável pelos agendamentos
+     * @param pacientes      lista duplamente encadeada de pacientes
+     * @param profissionais  lista duplamente encadeada de profissionais
+     * @param especialidades lista duplamente encadeada de especialidades
+     * @param scanner        leitor de entradas do usuário
+     */
+    public MenuAgendamento(
+            AgendamentoService service,
+            ListaDuplamenteEncadeada<Paciente> pacientes,
+            ListaDuplamenteEncadeada<Profissional> profissionais,
+            ListaDuplamenteEncadeada<Especialidade> especialidades,
+            Scanner scanner) {
+
+        if (service == null || pacientes == null
+                || profissionais == null || especialidades == null
+                || scanner == null) {
+            throw new IllegalArgumentException(
+                    "As dependências do menu são obrigatórias.");
+        }
+
+        this.service = service;
+        this.pacientes = null;
+        this.profissionais = null;
+        this.especialidades = null;
+        this.listaPacientes = pacientes;
+        this.listaProfissionais = profissionais;
         this.scanner = scanner;
     }
 
@@ -313,8 +350,13 @@ public class MenuAgendamento {
      * @throws IllegalArgumentException se o paciente não for encontrado
      */
     private Paciente buscarPaciente(String codigo) {
+        String codigoNormalizado = codigo.trim();
+        if (listaPacientes != null) {
+            return listaPacientes.buscarPrimeiro(p -> p.getCodigo().equalsIgnoreCase(codigoNormalizado))
+                    .orElseThrow(() -> new IllegalArgumentException("Paciente não encontrado."));
+        }
         return pacientes.stream()
-                .filter(p -> p.getCodigo().equalsIgnoreCase(codigo.trim()))
+                .filter(p -> p.getCodigo().equalsIgnoreCase(codigoNormalizado))
                 .findFirst()
                 .orElseThrow(() ->
                         new IllegalArgumentException("Paciente não encontrado."));
@@ -328,8 +370,13 @@ public class MenuAgendamento {
      * @throws IllegalArgumentException se o profissional não for encontrado
      */
     private Profissional buscarProfissional(String codigo) {
+        String codigoNormalizado = codigo.trim();
+        if (listaProfissionais != null) {
+            return listaProfissionais.buscarPrimeiro(p -> p.getCodigo().equalsIgnoreCase(codigoNormalizado))
+                    .orElseThrow(() -> new IllegalArgumentException("Profissional não encontrado."));
+        }
         return profissionais.stream()
-                .filter(p -> p.getCodigo().equalsIgnoreCase(codigo.trim()))
+                .filter(p -> p.getCodigo().equalsIgnoreCase(codigoNormalizado))
                 .findFirst()
                 .orElseThrow(() ->
                         new IllegalArgumentException("Profissional não encontrado."));

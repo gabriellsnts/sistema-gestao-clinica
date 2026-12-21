@@ -19,6 +19,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+/**
+ * Serviço responsável pelo histórico de operações administrativas (RF23)
+ * e pelo mecanismo transacional de desfazer via {@link Pilha} (RF24).
+ */
 public class HistoricoService {
 
     private final Pilha<OperacaoHistorico> pilhaOperacoes;
@@ -59,6 +63,10 @@ public class HistoricoService {
         this.operacoesDesfeitas = new HashSet<>();
     }
 
+    /**
+     * Registra uma nova operação na pilha de histórico e na lista permanente de auditoria.
+     * Complexidade: O(1) amortizado.
+     */
     public OperacaoHistorico registrarOperacao(
             TipoOperacao tipo,
             String codigoEntidade,
@@ -124,6 +132,12 @@ public class HistoricoService {
         return pilhaOperacoes.desempilhar();
     }
 
+    /**
+     * Desfaz a operação reversível no topo da pilha, validando invariantes antes de desempilhar.
+     * Complexidade: O(1) na pilha e O(n) na busca da entidade afetada.
+     *
+     * @return operação desfeita e removida do topo da pilha
+     */
     public OperacaoHistorico desfazerUltimaOperacao() {
         if (pilhaOperacoes.estaVazia()) {
             throw new RegraNegocioException("Não há operações registradas no histórico para desfazer.");

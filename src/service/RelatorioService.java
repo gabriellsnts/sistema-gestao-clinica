@@ -22,6 +22,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalLong;
 
+/**
+ * Serviço responsável pela geração de relatórios gerenciais por período (RF25),
+ * indicadores operacionais da clínica (RF26) e exportação em CSV (RF27).
+ */
 public class RelatorioService {
 
     private final ListaDuplamenteEncadeada<Paciente> pacientes;
@@ -43,6 +47,9 @@ public class RelatorioService {
         this.atendimentoService = atendimentoService;
     }
 
+    /**
+     * RF25 - Gera o relatório de consultas agendadas, realizadas, canceladas e pacientes ausentes no período.
+     */
     public RelatorioPeriodo gerarRelatorioPeriodo(LocalDate dataInicio, LocalDate dataFim) {
         if (dataInicio == null || dataFim == null) {
             throw new RegraNegocioException("As datas inicial e final do relatório são obrigatórias.");
@@ -83,6 +90,9 @@ public class RelatorioService {
         return new RelatorioPeriodo(dataInicio, dataFim, agendadas, realizadas, canceladas, ausentes);
     }
 
+    /**
+     * RF26 - Calcula os indicadores atuais de pacientes, atendimentos por especialidade, filas e espera média.
+     */
     public IndicadoresClinica gerarIndicadores() {
         int totalPacientes = pacientes.tamanho();
         int totalAtivos = 0;
@@ -157,6 +167,9 @@ public class RelatorioService {
         return csv.toString();
     }
 
+    /**
+     * RF27 - Exporta o relatório do período em arquivo CSV UTF-8 separado por ponto e vírgula.
+     */
     public Path exportarRelatorioPeriodoCsv(LocalDate dataInicio, LocalDate dataFim, Path caminhoArquivo) {
         if (caminhoArquivo == null) {
             throw new RegraNegocioException("O caminho do arquivo CSV é obrigatório.");

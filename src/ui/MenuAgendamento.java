@@ -7,12 +7,12 @@ import model.Paciente;
 import model.Profissional;
 import service.AgendamentoService;
 import structures.ListaDuplamenteEncadeada;
+import util.FormatadorDataHora;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Optional;
 import java.util.Scanner;
 
 /**
@@ -29,11 +29,8 @@ public class MenuAgendamento {
     private final List<Especialidade> especialidades;
     private final ListaDuplamenteEncadeada<Paciente> listaPacientes;
     private final ListaDuplamenteEncadeada<Profissional> listaProfissionais;
+    private final ListaDuplamenteEncadeada<Especialidade> listaEspecialidades;
     private final Scanner scanner;
-
-    // Formato utilizado para leitura de datas e horários.
-    private final DateTimeFormatter formato =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     /**
      * Inicializa o menu de agendamentos.
@@ -64,6 +61,7 @@ public class MenuAgendamento {
         this.especialidades = especialidades;
         this.listaPacientes = null;
         this.listaProfissionais = null;
+        this.listaEspecialidades = null;
         this.scanner = scanner;
     }
 
@@ -96,6 +94,7 @@ public class MenuAgendamento {
         this.especialidades = null;
         this.listaPacientes = pacientes;
         this.listaProfissionais = profissionais;
+        this.listaEspecialidades = especialidades;
         this.scanner = scanner;
     }
 
@@ -168,15 +167,8 @@ public class MenuAgendamento {
         Profissional profissional =
                 buscarProfissional(scanner.nextLine());
 
-        System.out.print("Data e horário (dd/MM/yyyy HH:mm): ");
-        LocalDateTime dataHora;
-
-        try {
-            dataHora = LocalDateTime.parse(scanner.nextLine(), formato);
-        } catch (DateTimeParseException erro) {
-            throw new IllegalArgumentException(
-                    "Data inválida! Digite no formato dd/MM/yyyy HH:mm.");
-        }
+        System.out.print("Data e horário (dd/MM/aaaa HH:mm): ");
+        LocalDateTime dataHora = FormatadorDataHora.lerDataHora(scanner.nextLine());
 
         Agendamento agendamento = service.agendar(
                 paciente,
@@ -196,30 +188,42 @@ public class MenuAgendamento {
      * exibindo os agendamentos encontrados.
      */
     private void consultarAgenda() {
-        System.out.println("\n--- CONSULTAR AGENDA ---");
+        System.out.println("\n--- CONSULTAR AGENDA (RF10) ---");
+        System.out.println("1 - Por profissional");
+        System.out.println("2 - Por especialidade");
+        System.out.println("3 - Por data");
+        System.out.println("4 - Combinada (profissional e data)");
+        System.out.print("Escolha o filtro: ");
+        int filtro = lerInteiro();
 
-        System.out.print("Código do profissional: ");
-        Profissional profissional =
-                buscarProfissional(scanner.nextLine());
-
-        System.out.print("Data (dd/MM/yyyy): ");
-        LocalDate data;
-
-        try {
-            data = LocalDate.parse(
-                    scanner.nextLine(),
-                    DateTimeFormatter.ofPattern("dd/MM/yyyy")
-            );
-        } catch (DateTimeParseException erro) {
-            throw new IllegalArgumentException(
-                    "Data inválida! Digite no formato dd/MM/yyyy.");
+        List<Agendamento> agenda;
+        switch (filtro) {
+            case 1:
+                System.out.print("Código do profissional: ");
+                Profissional prof = buscarProfissional(scanner.nextLine());
+                agenda = service.consultarPorProfissional(prof);
+                break;
+            case 2:
+                System.out.print("Código da especialidade: ");
+                Especialidade esp = buscarEspecialidade(scanner.nextLine());
+                agenda = service.consultarPorEspecialidade(esp);
+                break;
+            case 3:
+                System.out.print("Data (dd/MM/aaaa): ");
+                LocalDate apenasData = FormatadorDataHora.lerData(scanner.nextLine());
+                agenda = service.consultarPorData(apenasData);
+                break;
+            case 4:
+                System.out.print("Código do profissional: ");
+                Profissional profissional = buscarProfissional(scanner.nextLine());
+                System.out.print("Data (dd/MM/aaaa): ");
+                LocalDate data = FormatadorDataHora.lerData(scanner.nextLine());
+                agenda = service.consultarAgenda(profissional, profissional.getEspecialidade(), data);
+                break;
+            default:
+                System.out.println("Filtro inválido.");
+                return;
         }
-
-        List<Agendamento> agenda = service.consultarAgenda(
-                profissional,
-                profissional.getEspecialidade(),
-                data
-        );
 
         if (agenda.isEmpty()) {
             System.out.println("Nenhum agendamento encontrado.");
@@ -241,19 +245,8 @@ public class MenuAgendamento {
         System.out.print("Código do agendamento: ");
         String codigo = scanner.nextLine();
 
-        System.out.print("Nova data e horário (dd/MM/yyyy HH:mm): ");
-
-        LocalDateTime novaDataHora;
-
-        try {
-            novaDataHora = LocalDateTime.parse(
-                    scanner.nextLine(),
-                    formato
-            );
-        } catch (DateTimeParseException erro) {
-            throw new IllegalArgumentException(
-                    "Data inválida! Digite no formato dd/MM/yyyy HH:mm.");
-        }
+        System.out.print("Nova data e horário (dd/MM/aaaa HH:mm): ");
+        LocalDateTime novaDataHora = FormatadorDataHora.lerDataHora(scanner.nextLine());
 
         System.out.print("Motivo da alteração: ");
         String motivo = scanner.nextLine();
@@ -309,34 +302,25 @@ public class MenuAgendamento {
      * ao usuário para executar a reversão.
      */
     private void desfazerUltimaOperacao() {
-
-        // Consulta a operação mais recente registrada no histórico.
-        var ultimaOperacao = service.consultarUltimaOperacao();
-// Verifica se existe alguma operação disponível para desfazer.
-        if (ultimaOperacao == null) {
+        Optional<model.OperacaoHistorico> ultimaOpcional = service.consultarUltimaOperacaoOpcional();
+        if (ultimaOpcional.isEmpty()) {
             System.out.println("Não existem operações disponíveis para desfazer.");
             return;
         }
+        model.OperacaoHistorico ultimaOperacao = ultimaOpcional.get();
         System.out.println("\n--- DESFAZER ÚLTIMA OPERAÇÃO ---");
         System.out.println(ultimaOperacao);
 
-        // Solicita confirmação do usuário antes de executar a reversão.
         System.out.print("Deseja realmente desfazer esta operação? (S/N): ");
-
         String resposta = scanner.nextLine().trim();
-
-        // Verifica se o usuário autorizou o desfazer.
         boolean confirmar = resposta.equalsIgnoreCase("S");
 
-        // Mantém o histórico inalterado caso não haja confirmação.
         if (!confirmar) {
             System.out.println("Operação de desfazer cancelada.");
             return;
         }
 
-        // Executa a reversão da última operação confirmada.
         boolean desfeito = service.desfazerUltimaOperacao(true);
-
         if (desfeito) {
             System.out.println("Operação desfeita com sucesso!");
         }
@@ -382,6 +366,18 @@ public class MenuAgendamento {
                         new IllegalArgumentException("Profissional não encontrado."));
     }
 
+    private Especialidade buscarEspecialidade(String codigo) {
+        String codigoNormalizado = codigo.trim();
+        if (listaEspecialidades != null) {
+            return listaEspecialidades.buscarPrimeiro(e -> e.getCodigo().equalsIgnoreCase(codigoNormalizado))
+                    .orElseThrow(() -> new IllegalArgumentException("Especialidade não encontrada."));
+        }
+        return especialidades.stream()
+                .filter(e -> e.getCodigo().equalsIgnoreCase(codigoNormalizado))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Especialidade não encontrada."));
+    }
+
     /**
      * Lê uma opção numérica digitada pelo usuário.
      *
@@ -389,7 +385,7 @@ public class MenuAgendamento {
      */
     private int lerInteiro() {
         try {
-            return Integer.parseInt(scanner.nextLine());
+            return Integer.parseInt(scanner.nextLine().trim());
         } catch (NumberFormatException erro) {
             return -1;
         }

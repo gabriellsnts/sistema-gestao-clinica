@@ -8,7 +8,7 @@ Gerenciar em memória, via aplicação Java de console, o fluxo operacional comp
 
 ## 2. Versão do JDK
 
-* **JDK:** Java 21 (testado com `javac 21.0.8`)
+* **JDK:** Java 21+ (testado com JDK 21 e JDK 25)
 * Sem dependências ou frameworks externos.
 
 ## 3. Funcionalidades Implementadas
@@ -47,7 +47,10 @@ A entidade principal que justifica a `ListaDuplamenteEncadeada` é **`Paciente`*
 3. **Remoção lógica** (`aplicarRemocaoLogica`), mantendo o nó na lista para preservar o histórico de atendimentos de pacientes inativos.
 
 ### Política Anti-Inanição (RF16)
-Cada especialidade mantém **3 filas FIFO independentes** (`ALTA`, `MEDIA` e `BAIXA`). A ordem padrão atende `ALTA` → `MEDIA` → `BAIXA`, mas um contador interno promove automaticamente o primeiro paciente da fila `BAIXA` após **3 chamadas consecutivas** de `ALTA`/`MEDIA` sempre que houver alguém aguardando em `BAIXA`, evitando inanição (*starvation*).
+Cada especialidade mantém **3 filas FIFO independentes** (`ALTA`, `MEDIA` e `BAIXA`). A ordem padrão atende `ALTA` → `MEDIA` → `BAIXA`, mas dois contadores internos garantem justiça:
+1. O primeiro paciente da fila `BAIXA` é promovido automaticamente após **3 chamadas prioritárias consecutivas** (`ALTA`/`MEDIA`) sempre que houver alguém aguardando em `BAIXA`;
+2. O primeiro paciente da fila `MEDIA` é promovido automaticamente após **3 chamadas `ALTA` consecutivas** quando `BAIXA` não estiver pendente de promoção.
+A exibição da fila (RF17) espelha exatamente esses mesmos contadores para mostrar a ordem real de chamada.
 
 ### Complexidade Assintótica (Big-O)
 

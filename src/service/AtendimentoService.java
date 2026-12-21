@@ -24,13 +24,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Serviço responsável pelo fluxo de atendimento da clínica (RF13–RF22):
- * chegada, triagem, filas por especialidade e prioridade com política anti-inanição,
- * chamada, registro de ausências, finalização e consultas de histórico.
+ * Gerencia o fluxo de atendimento da clínica (RF13 a RF22): chegada, triagem,
+ * filas por especialidade com política anti-inanição, chamada, ausências,
+ * finalização e consulta de histórico.
  */
 public class AtendimentoService {
 
+    /** Número máximo de chamadas prioritárias consecutivas antes de promover prioridade menor. */
     public static final int MAX_CHAMADAS_PRIORITARIAS_SEM_BAIXA = 3;
+
+    /** Quantidade de ausências na chamada que encerra definitivamente o atendimento. */
     public static final int LIMITE_AUSENCIAS_PARA_ENCERRAR = 2;
 
     private final ListaDuplamenteEncadeada<Paciente> pacientes;
@@ -44,6 +47,18 @@ public class AtendimentoService {
     private final ListaDuplamenteEncadeada<Atendimento> atendimentos;
     private final Map<String, FilaEspecialidade> filasPorEspecialidade;
 
+    /**
+     * Inicializa o serviço de atendimento conectado às listas compartilhadas e ao histórico.
+     *
+     * @param pacientes        lista de pacientes
+     * @param especialidades   lista de especialidades
+     * @param profissionais    lista de profissionais
+     * @param agendamentos     lista de agendamentos
+     * @param historicoService serviço de histórico de operações
+     * @param geradorCodigo    gerador de códigos sequenciais
+     * @param relogio          relógio simulado do sistema
+     * @throws IllegalArgumentException se alguma dependência for nula
+     */
     public AtendimentoService(
             ListaDuplamenteEncadeada<Paciente> pacientes,
             ListaDuplamenteEncadeada<Especialidade> especialidades,
@@ -70,6 +85,12 @@ public class AtendimentoService {
 
     /**
      * RF13 - Registra a chegada do paciente, vinculando a um agendamento opcional.
+     *
+     * @param codigoPaciente      código do paciente
+     * @param codigoEspecialidade código da especialidade ou setor
+     * @param codigoAgendamento   código do agendamento, ou null/vazio para atendimento não agendado
+     * @return atendimento criado com status CHEGADA_REGISTRADA
+     * @throws RegraNegocioException se o paciente/especialidade estiver inativo ou houver vínculo inválido
      */
     public Atendimento registrarChegada(String codigoPaciente, String codigoEspecialidade, String codigoAgendamento) {
         Paciente paciente = buscarPaciente(codigoPaciente);
@@ -125,7 +146,12 @@ public class AtendimentoService {
     }
 
     /**
-     * RF14/RF15 - Realiza a triagem administrativa e insere o paciente na fila da especialidade.
+     * RF14 e RF15 - Classifica a prioridade na triagem e insere o paciente na fila da especialidade.
+     *
+     * @param codigoAtendimento código do atendimento com chegada registrada
+     * @param prioridade        prioridade administrativa (ALTA, MEDIA ou BAIXA)
+     * @return atendimento atualizado com status AGUARDANDO_FILA
+     * @throws RegraNegocioException se a prioridade for nula, o status for inválido ou o paciente já estiver em fila
      */
     public Atendimento realizarTriagemEEnfileirar(String codigoAtendimento, Prioridade prioridade) {
         if (prioridade == null) {
@@ -157,11 +183,14 @@ public class AtendimentoService {
     }
 
     /**
-     * RF17 - Lista a fila de espera da especialidade na ordem efetiva de chamada (com política anti-inanição).
+     * RF17 - Lista a fila da especialidade na ordem real de chamada, considerando a política anti-inanição.
+     *
+     * @param codigoEspecialidade código da especialidade
+     * @return lista imutável de itens com posição e atendimento
      */
     public List<ItemFila> consultarFilaPorEspecialidade(String codigoEspecialidade) {
         Especialidade especialidade = buscarEspecialidade(codigoEspecialidade);
-        FilaEspecialidade fila = filasPorEspecialidade.get(especialidade.getCodigo());
+        FilaEspecialidade fila = filasPorEspecialidade.get(normalizarChaveFila(especialidade.getCodigo()));
         if (fila == null || fila.estaVazia()) {
             return List.of();
         }
@@ -175,7 +204,13 @@ public class AtendimentoService {
     }
 
     /**
-     * RF16/RF18 - Chama o próximo paciente da fila da especialidade respeitando prioridade e anti-inanição.
+     * RF16 e RF18 - Chama o próximo paciente da especialidade respeitando prioridade e anti-inanição.
+     * Regra: um profissional não pode ficar com dois atendimentos em andamento ao mesmo tempo.
+     *
+     * @param codigoEspecialidade código da especialidade
+     * @param codigoProfissional  código do profissional que vai atender
+     * @return atendimento chamado com status EM_ATENDIMENTO
+     * @throws RegraNegocioException se a fila estiver vazia, o profissional for incompatível ou já estiver atendendo
      */
     public Atendimento chamarProximoPaciente(String codigoEspecialidade, String codigoProfissional) {
         Especialidade especialidade = buscarEspecialidade(codigoEspecialidade);
@@ -190,7 +225,15 @@ public class AtendimentoService {
                             + especialidade.getNome() + ".");
         }
 
-        FilaEspecialidade fila = filasPorEspecialidade.get(especialidade.getCodigo());
+        boolean profissionalOcupado = atendimentos.contem(a ->
+                a.getStatus() == StatusAtendimento.EM_ATENDIMENTO
+                        && profissional.equals(a.getProfissional()));
+        if (profissionalOcupado) {
+            throw new RegraNegocioException(
+                    "O profissional " + profissional.getNome() + " já possui um paciente em atendimento.");
+        }
+
+        FilaEspecialidade fila = filasPorEspecialidade.get(normalizarChaveFila(especialidade.getCodigo()));
         if (fila == null || fila.estaVazia()) {
             throw new RegraNegocioException(
                     "A fila de espera da especialidade " + especialidade.getNome() + " está vazia.");
@@ -211,7 +254,11 @@ public class AtendimentoService {
     }
 
     /**
-     * RF19 - Registra ausência na chamada, retornando à fila na 1ª ausência ou encerrando na 2ª.
+     * RF19 - Registra ausência na chamada: retorna à fila na 1ª tentativa e encerra como AUSENTE na 2ª.
+     *
+     * @param codigoAtendimento código do atendimento em chamada
+     * @return atendimento atualizado
+     * @throws RegraNegocioException se o paciente não estiver com status EM_ATENDIMENTO
      */
     public Atendimento registrarAusencia(String codigoAtendimento) {
         Atendimento atendimento = buscarAtendimento(codigoAtendimento);
@@ -252,7 +299,12 @@ public class AtendimentoService {
     }
 
     /**
-     * RF20 - Finaliza um atendimento em andamento com observação administrativa obrigatória.
+     * RF20 - Finaliza um atendimento em andamento registrando observação administrativa.
+     *
+     * @param codigoAtendimento        código do atendimento em andamento
+     * @param observacaoAdministrativa observação administrativa obrigatória
+     * @return atendimento finalizado
+     * @throws RegraNegocioException se o atendimento não estiver EM_ATENDIMENTO ou a observação estiver vazia
      */
     public Atendimento finalizarAtendimento(String codigoAtendimento, String observacaoAdministrativa) {
         Atendimento atendimento = buscarAtendimento(codigoAtendimento);
@@ -283,6 +335,9 @@ public class AtendimentoService {
 
     /**
      * RF21 - Consulta o histórico de atendimentos de um paciente (inclusive inativo) em ordem cronológica.
+     *
+     * @param codigoPaciente código único do paciente
+     * @return lista imutável ordenada pela data/hora de chegada
      */
     public List<Atendimento> consultarHistoricoPaciente(String codigoPaciente) {
         Paciente paciente = buscarPaciente(codigoPaciente);
@@ -292,7 +347,14 @@ public class AtendimentoService {
     }
 
     /**
-     * RF22 - Busca atendimentos filtrando opcionalmente por período, profissional e especialidade.
+     * RF22 - Pesquisa atendimentos aplicando filtros opcionais de período, profissional e especialidade.
+     *
+     * @param dataInicio          data inicial do período (ou null para ignorar)
+     * @param dataFim             data final do período (ou null para ignorar)
+     * @param codigoProfissional  código do profissional (ou null para todos)
+     * @param codigoEspecialidade código da especialidade (ou null para todas)
+     * @return lista imutável ordenada cronologicamente
+     * @throws RegraNegocioException se a data final for anterior à data inicial
      */
     public List<Atendimento> buscarAtendimentos(
             LocalDate dataInicio,
@@ -331,15 +393,34 @@ public class AtendimentoService {
         return List.copyOf(filtrados);
     }
 
+    /**
+     * Lista todos os atendimentos registrados em ordem de inclusão.
+     *
+     * @return lista imutável de atendimentos
+     */
     public List<Atendimento> listarTodosAtendimentos() {
         return atendimentos.listarDoPrimeiroAoUltimo();
     }
 
+    /**
+     * Conta quantos pacientes estão aguardando na fila de uma especialidade.
+     *
+     * @param codigoEspecialidade código da especialidade
+     * @return quantidade de pacientes aguardando
+     */
     public int contarPacientesNaFila(String codigoEspecialidade) {
-        FilaEspecialidade fila = filasPorEspecialidade.get(codigoEspecialidade);
+        if (codigoEspecialidade == null || codigoEspecialidade.trim().isEmpty()) {
+            return 0;
+        }
+        FilaEspecialidade fila = filasPorEspecialidade.get(normalizarChaveFila(codigoEspecialidade));
         return fila == null ? 0 : fila.tamanhoTotal();
     }
 
+    /**
+     * Conta o total de pacientes aguardando nas filas de todas as especialidades.
+     *
+     * @return total geral em espera
+     */
     public int contarTotalPacientesNaFila() {
         int total = 0;
         for (FilaEspecialidade fila : filasPorEspecialidade.values()) {
@@ -348,6 +429,13 @@ public class AtendimentoService {
         return total;
     }
 
+    /**
+     * Localiza um atendimento pelo código único.
+     *
+     * @param codigoAtendimento código do atendimento
+     * @return atendimento encontrado
+     * @throws EntidadeNaoEncontradaException se não existir atendimento com o código
+     */
     public Atendimento buscarAtendimentoPorCodigo(String codigoAtendimento) {
         return buscarAtendimento(codigoAtendimento);
     }
@@ -362,7 +450,13 @@ public class AtendimentoService {
     }
 
     private FilaEspecialidade obterOuCriarFila(String codigoEspecialidade) {
-        return filasPorEspecialidade.computeIfAbsent(codigoEspecialidade, chave -> new FilaEspecialidade());
+        return filasPorEspecialidade.computeIfAbsent(
+                normalizarChaveFila(codigoEspecialidade),
+                chave -> new FilaEspecialidade());
+    }
+
+    private String normalizarChaveFila(String codigoEspecialidade) {
+        return codigoEspecialidade.trim().toUpperCase();
     }
 
     private boolean estaAtivoNoFluxo(StatusAtendimento status) {
@@ -415,6 +509,9 @@ public class AtendimentoService {
         return valor.trim();
     }
 
+    /**
+     * Representa um atendimento na fila com sua posição efetiva de chamada.
+     */
     public static final class ItemFila {
 
         private final int posicao;
@@ -425,21 +522,37 @@ public class AtendimentoService {
             this.atendimento = atendimento;
         }
 
+        /**
+         * Retorna a posição real de chamada na fila (começando em 1).
+         *
+         * @return posição na fila
+         */
         public int getPosicao() {
             return posicao;
         }
 
+        /**
+         * Retorna o atendimento correspondente a esta posição.
+         *
+         * @return atendimento na fila
+         */
         public Atendimento getAtendimento() {
             return atendimento;
         }
     }
 
+    /**
+     * Agrupa três filas FIFO (ALTA, MEDIA, BAIXA) por especialidade com proteção anti-inanição:
+     * promove BAIXA após 3 chamadas prioritárias e também promove MEDIA após 3 chamadas ALTA
+     * consecutivas quando BAIXA não está pendente de promoção.
+     */
     private static final class FilaEspecialidade {
 
         private final Fila<Atendimento> filaAlta = new Fila<>();
         private final Fila<Atendimento> filaMedia = new Fila<>();
         private final Fila<Atendimento> filaBaixa = new Fila<>();
         private int chamadasPrioritariasDesdeUltimaBaixa = 0;
+        private int chamadasAltaDesdeUltimaMedia = 0;
 
         private void enfileirar(Atendimento atendimento) {
             switch (atendimento.getPrioridade()) {
@@ -460,19 +573,31 @@ public class AtendimentoService {
                 chamadasPrioritariasDesdeUltimaBaixa = 0;
                 return filaBaixa.desenfileirar();
             }
+            if (!filaMedia.estaVazia() && chamadasAltaDesdeUltimaMedia >= MAX_CHAMADAS_PRIORITARIAS_SEM_BAIXA) {
+                chamadasAltaDesdeUltimaMedia = 0;
+                if (!filaBaixa.estaVazia()) {
+                    chamadasPrioritariasDesdeUltimaBaixa++;
+                }
+                return filaMedia.desenfileirar();
+            }
             if (!filaAlta.estaVazia()) {
                 if (!filaBaixa.estaVazia()) {
                     chamadasPrioritariasDesdeUltimaBaixa++;
                 }
+                if (!filaMedia.estaVazia()) {
+                    chamadasAltaDesdeUltimaMedia++;
+                }
                 return filaAlta.desenfileirar();
             }
             if (!filaMedia.estaVazia()) {
+                chamadasAltaDesdeUltimaMedia = 0;
                 if (!filaBaixa.estaVazia()) {
                     chamadasPrioritariasDesdeUltimaBaixa++;
                 }
                 return filaMedia.desenfileirar();
             }
             chamadasPrioritariasDesdeUltimaBaixa = 0;
+            chamadasAltaDesdeUltimaMedia = 0;
             return filaBaixa.desenfileirar();
         }
 
@@ -486,25 +611,40 @@ public class AtendimentoService {
             int idxMedia = 0;
             int idxBaixa = 0;
             int contadorPrioritarias = chamadasPrioritariasDesdeUltimaBaixa;
+            int contadorAltaMedia = chamadasAltaDesdeUltimaMedia;
 
             while (idxAlta < alta.size() || idxMedia < media.size() || idxBaixa < baixa.size()) {
+                boolean temAlta = idxAlta < alta.size();
+                boolean temMedia = idxMedia < media.size();
                 boolean temBaixa = idxBaixa < baixa.size();
+
                 if (temBaixa && contadorPrioritarias >= MAX_CHAMADAS_PRIORITARIAS_SEM_BAIXA) {
                     resultado.add(baixa.get(idxBaixa++));
                     contadorPrioritarias = 0;
-                } else if (idxAlta < alta.size()) {
+                } else if (temMedia && contadorAltaMedia >= MAX_CHAMADAS_PRIORITARIAS_SEM_BAIXA) {
+                    resultado.add(media.get(idxMedia++));
+                    contadorAltaMedia = 0;
+                    if (temBaixa) {
+                        contadorPrioritarias++;
+                    }
+                } else if (temAlta) {
                     resultado.add(alta.get(idxAlta++));
                     if (temBaixa) {
                         contadorPrioritarias++;
                     }
-                } else if (idxMedia < media.size()) {
+                    if (temMedia) {
+                        contadorAltaMedia++;
+                    }
+                } else if (temMedia) {
                     resultado.add(media.get(idxMedia++));
+                    contadorAltaMedia = 0;
                     if (temBaixa) {
                         contadorPrioritarias++;
                     }
                 } else {
                     resultado.add(baixa.get(idxBaixa++));
                     contadorPrioritarias = 0;
+                    contadorAltaMedia = 0;
                 }
             }
 

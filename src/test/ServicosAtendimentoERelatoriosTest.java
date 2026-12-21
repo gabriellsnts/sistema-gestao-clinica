@@ -31,11 +31,14 @@ public class ServicosAtendimentoERelatoriosTest {
     public static void main(String[] args) {
         testarFluxoCompletoAtendimentoEAgendamento();
         testarPrioridadeEAntiInanicao();
+        testarAntiInanicaoMediaSemBaixa();
+        testarBloqueioProfissionalEmDoisAtendimentos();
         testarFilaVaziaEFinalizacaoInvalida();
         testarAusenciasComRetornoEEncerramento();
         testarHistoricoPacienteInativoEBusca();
         testarPilhaHistoricoEDesfazer();
         testarRelatoriosIndicadoresECsv();
+        testarRelatorioNaoAgendadoEEsperaEstimadaNaFila();
 
         System.out.println("Todos os testes dos serviços de atendimento, histórico e relatórios passaram com sucesso!");
     }
@@ -154,6 +157,47 @@ public class ServicosAtendimentoERelatoriosTest {
 
         Atendimento c5 = c.atendimentoService.chamarProximoPaciente("ESP-001", "PRO-001");
         verificarIgual(media1.getCodigo(), c5.getCodigo(), "5ª chamada deve ser Média 1");
+    }
+
+    private static void testarAntiInanicaoMediaSemBaixa() {
+        CenarioBase c = criarCenarioBase();
+
+        Atendimento media = c.atendimentoService.registrarChegada("PAC-001", "ESP-001", null);
+        c.atendimentoService.realizarTriagemEEnfileirar(media.getCodigo(), Prioridade.MEDIA);
+
+        Atendimento alta1 = c.atendimentoService.registrarChegada("PAC-002", "ESP-001", null);
+        c.atendimentoService.realizarTriagemEEnfileirar(alta1.getCodigo(), Prioridade.ALTA);
+        Atendimento alta2 = c.atendimentoService.registrarChegada("PAC-003", "ESP-001", null);
+        c.atendimentoService.realizarTriagemEEnfileirar(alta2.getCodigo(), Prioridade.ALTA);
+        Atendimento alta3 = c.atendimentoService.registrarChegada("PAC-004", "ESP-001", null);
+        c.atendimentoService.realizarTriagemEEnfileirar(alta3.getCodigo(), Prioridade.ALTA);
+        Atendimento alta4 = c.atendimentoService.registrarChegada("PAC-005", "ESP-001", null);
+        c.atendimentoService.realizarTriagemEEnfileirar(alta4.getCodigo(), Prioridade.ALTA);
+
+        List<ItemFila> exibicao = c.atendimentoService.consultarFilaPorEspecialidade("ESP-001");
+        verificarIgual(media.getCodigo(), exibicao.get(3).getAtendimento().getCodigo(),
+                "Exibição da fila deve mostrar Média na 4ª posição pela política anti-inanição");
+
+        for (int i = 0; i < 3; i++) {
+            Atendimento chamado = c.atendimentoService.chamarProximoPaciente("ESP-001", "PRO-001");
+            c.atendimentoService.finalizarAtendimento(chamado.getCodigo(), "Ok");
+        }
+        Atendimento quarta = c.atendimentoService.chamarProximoPaciente("ESP-001", "PRO-001");
+        verificarIgual(media.getCodigo(), quarta.getCodigo(),
+                "4ª chamada com Baixa vazia e Alta contínua deve promover Média");
+    }
+
+    private static void testarBloqueioProfissionalEmDoisAtendimentos() {
+        CenarioBase c = criarCenarioBase();
+        Atendimento a1 = c.atendimentoService.registrarChegada("PAC-001", "ESP-001", null);
+        c.atendimentoService.realizarTriagemEEnfileirar(a1.getCodigo(), Prioridade.ALTA);
+        Atendimento a2 = c.atendimentoService.registrarChegada("PAC-002", "ESP-001", null);
+        c.atendimentoService.realizarTriagemEEnfileirar(a2.getCodigo(), Prioridade.MEDIA);
+
+        c.atendimentoService.chamarProximoPaciente("ESP-001", "PRO-001");
+        exigirExcecao(RegraNegocioException.class,
+                () -> c.atendimentoService.chamarProximoPaciente("ESP-001", "PRO-001"),
+                "Profissional já em atendimento não deve chamar segundo paciente simultaneamente");
     }
 
     private static void testarFilaVaziaEFinalizacaoInvalida() {
@@ -296,6 +340,33 @@ public class ServicosAtendimentoERelatoriosTest {
         String csv = c.relatorioService.gerarCsvRelatorioPeriodo(
                 LocalDate.of(2026, 12, 19), LocalDate.of(2026, 12, 19));
         verificarVerdadeiro(csv.contains("AG-101") && csv.contains("CANCELADA"), "CSV deve conter dados do período");
+    }
+
+    private static void testarRelatorioNaoAgendadoEEsperaEstimadaNaFila() {
+        CenarioBase c = criarCenarioBase();
+        RelatorioService relComRelogio = new RelatorioService(
+                c.pacientes, c.especialidades, c.agendamentos, c.atendimentoService, c.relogio);
+
+        Atendimento naFila = c.atendimentoService.registrarChegada("PAC-001", "ESP-001", null);
+        c.atendimentoService.realizarTriagemEEnfileirar(naFila.getCodigo(), Prioridade.MEDIA);
+        c.relogio.avancarMinutos(12);
+
+        IndicadoresClinica indAguardando = relComRelogio.gerarIndicadores();
+        verificarIgual(12.0, indAguardando.getTempoMedioEsperaMinutos(),
+                "Espera estimada deve considerar pacientes aguardando na fila quando não há chamadas");
+
+        Atendimento chamado = c.atendimentoService.chamarProximoPaciente("ESP-001", "PRO-001");
+        c.atendimentoService.finalizarAtendimento(chamado.getCodigo(), "Encaixe concluído");
+
+        LocalDate dia = LocalDate.of(2026, 12, 19);
+        RelatorioPeriodo rel = relComRelogio.gerarRelatorioPeriodo(dia, dia);
+        verificarIgual(1, rel.getAtendimentosNaoAgendadosRealizados().size(),
+                "Relatório deve incluir atendimento não agendado finalizado");
+        verificarIgual(1, rel.getTotalRealizadas(), "Total de realizadas deve somar agendadas e não agendadas");
+
+        String csv = relComRelogio.gerarCsvRelatorioPeriodo(dia, dia);
+        verificarVerdadeiro(csv.contains("REALIZADA_NAO_AGENDADA"),
+                "CSV deve registrar atendimentos não agendados finalizados");
     }
 
     private static void verificarIgual(Object esperado, Object atual, String mensagem) {

@@ -54,6 +54,24 @@ public class Agendamento {
             this.motivoUltimaAlteracao = agendamento.motivoUltimaAlteracao;
             this.dataHoraUltimaAlteracao = agendamento.dataHoraUltimaAlteracao;
         }
+
+        /**
+         * Retorna a data e horário salvos neste retrato.
+         *
+         * @return data e hora anteriores
+         */
+        public LocalDateTime getDataHora() {
+            return dataHora;
+        }
+
+        /**
+         * Retorna o status salvo neste retrato.
+         *
+         * @return status anterior
+         */
+        public StatusAgendamento getStatus() {
+            return status;
+        }
     }
 
     /**

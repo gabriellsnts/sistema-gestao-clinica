@@ -42,6 +42,10 @@ public class AutenticacaoService {
      * @throws RegraNegocioException se o login já existir ou os dados forem inválidos
      */
     public Usuario cadastrarUsuario(String login, String nome, String senha, PerfilAcesso perfil) {
+        return registrarUsuarioInterno(login, nome, senha, perfil);
+    }
+
+    private Usuario registrarUsuarioInterno(String login, String nome, String senha, PerfilAcesso perfil) {
         if (login == null || login.trim().isEmpty()) {
             throw new RegraNegocioException("O login do usuário é obrigatório.");
         }
@@ -150,7 +154,7 @@ public class AutenticacaoService {
     }
 
     private void cadastrarUsuariosPadrao() {
-        cadastrarUsuario("recepcao", "Atendente Recepção", "1234", PerfilAcesso.RECEPCAO);
-        cadastrarUsuario("coordenacao", "Coordenação Clínica", "1234", PerfilAcesso.COORDENACAO);
+        registrarUsuarioInterno("recepcao", "Atendente Recepção", "1234", PerfilAcesso.RECEPCAO);
+        registrarUsuarioInterno("coordenacao", "Coordenação Clínica", "1234", PerfilAcesso.COORDENACAO);
     }
 }

@@ -79,11 +79,14 @@ public class CadastrosRF01aRF07Test {
                 "Carlos Eduardo Silva",
                 LocalDate.of(1985, 7, 16),
                 "(79) 92222-2222",
-                null);
+                null,
+                "Atualização cadastral");
 
         verificar("PAC-010".equals(alterado.getCodigo()), "Código único deve ser preservado na alteração.");
         verificar("Carlos Eduardo Silva".equals(alterado.getNome()), "Nome deve ser atualizado.");
         verificar(alterado.getContatoEmergencia() == null, "Contato de emergência deve ser atualizado para null.");
+        verificar("Atualização cadastral".equals(historico.consultarUltimaOperacao().getMotivo()),
+                "Motivo da alteração deve ser salvo no histórico.");
 
         historico.desfazerUltimaOperacao();
         Paciente restaurado = service.buscarPorCodigo("PAC-010");
@@ -131,6 +134,15 @@ public class CadastrosRF01aRF07Test {
 
         verificar("PAC-002".equals(service.obterPorIndice(1).getCodigo()),
                 "Acesso por índice deve permitir navegação bidirecional.");
+
+        ListaDuplamenteEncadeada.NavegadorBidirecional<Paciente> nav = service.criarNavegadorDoInicio();
+        verificar("PAC-001".equals(nav.atual().getCodigo()), "Navegador do início deve abrir em PAC-001.");
+        verificar("PAC-002".equals(nav.avancar().getCodigo()), "Avançar deve ir para PAC-002.");
+        verificar("PAC-001".equals(nav.voltar().getCodigo()), "Voltar deve retornar para PAC-001.");
+
+        ListaDuplamenteEncadeada.NavegadorBidirecional<Paciente> navFim = service.criarNavegadorDoFim();
+        verificar("PAC-003".equals(navFim.atual().getCodigo()), "Navegador do fim deve abrir em PAC-003.");
+        verificar("PAC-002".equals(navFim.voltar().getCodigo()), "Voltar pelo fim deve ir para PAC-002.");
     }
 
     private static void testarRF05InativacaoLogicaPreservandoHistorico() {

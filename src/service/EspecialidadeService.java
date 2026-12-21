@@ -95,6 +95,9 @@ public class EspecialidadeService {
     public Especialidade atualizarEspecialidade(String codigo, String novoNome, String novaDescricao) {
         Especialidade especialidade = buscarPorCodigo(codigo);
         especialidade.atualizarDados(novoNome, novaDescricao);
+        registrarAlteracaoHistorico(
+                especialidade,
+                "Atualização da especialidade " + especialidade.getNome());
         return especialidade;
     }
 
@@ -116,6 +119,9 @@ public class EspecialidadeService {
         especialidades.aplicarRemocaoLogica(
                 e -> e.getCodigo().equalsIgnoreCase(especialidade.getCodigo()),
                 Especialidade::inativar);
+        registrarAlteracaoHistorico(
+                especialidade,
+                "Inativação da especialidade " + especialidade.getNome());
         return especialidade;
     }
 
@@ -135,6 +141,9 @@ public class EspecialidadeService {
                     "A especialidade " + especialidade.getCodigo() + " já está ativa.");
         }
         especialidade.reativar();
+        registrarAlteracaoHistorico(
+                especialidade,
+                "Reativação da especialidade " + especialidade.getNome());
         return especialidade;
     }
 
@@ -197,6 +206,18 @@ public class EspecialidadeService {
      */
     public List<Especialidade> listarAtivas() {
         return especialidades.buscarTodos(Especialidade::isAtiva);
+    }
+
+    private void registrarAlteracaoHistorico(Especialidade especialidade, String descricao) {
+        if (historicoService != null) {
+            historicoService.registrarOperacao(
+                    TipoOperacao.ALTERACAO_ESPECIALIDADE,
+                    especialidade.getCodigo(),
+                    descricao,
+                    false,
+                    null,
+                    null);
+        }
     }
 
     private static String exigirTexto(String valor, String mensagem) {

@@ -128,6 +128,10 @@ public class ProfissionalService {
         Profissional profissional = buscarPorCodigo(codigoProfissional);
         Especialidade especialidade = buscarEspecialidadeAtiva(codigoEspecialidade);
         profissional.atualizarDados(profissional.getNome(), especialidade);
+        registrarAlteracaoHistorico(
+                profissional,
+                "Associação do profissional " + profissional.getNome()
+                        + " à especialidade " + especialidade.getNome());
         return profissional;
     }
 
@@ -147,6 +151,10 @@ public class ProfissionalService {
         Profissional profissional = buscarPorCodigo(codigoProfissional);
         Especialidade especialidade = buscarEspecialidadeAtiva(codigoEspecialidade);
         profissional.atualizarDados(novoNome, especialidade);
+        registrarAlteracaoHistorico(
+                profissional,
+                "Atualização do profissional " + profissional.getNome()
+                        + " (" + especialidade.getNome() + ")");
         return profissional;
     }
 
@@ -161,6 +169,10 @@ public class ProfissionalService {
     public Profissional alterarDisponibilidade(String codigoProfissional, boolean disponivel) {
         Profissional profissional = buscarPorCodigo(codigoProfissional);
         profissional.alterarDisponibilidade(disponivel);
+        registrarAlteracaoHistorico(
+                profissional,
+                "Disponibilidade de " + profissional.getNome() + " alterada para "
+                        + (disponivel ? "disponível" : "indisponível"));
         return profissional;
     }
 
@@ -248,6 +260,18 @@ public class ProfissionalService {
                     "Não é possível associar uma especialidade inativa (" + especialidade.getNome() + ").");
         }
         return especialidade;
+    }
+
+    private void registrarAlteracaoHistorico(Profissional profissional, String descricao) {
+        if (historicoService != null) {
+            historicoService.registrarOperacao(
+                    TipoOperacao.ALTERACAO_PROFISSIONAL,
+                    profissional.getCodigo(),
+                    descricao,
+                    false,
+                    null,
+                    null);
+        }
     }
 
     private static String exigirTexto(String valor, String mensagem) {

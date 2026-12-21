@@ -35,6 +35,9 @@ import java.util.Scanner;
  */
 public class Main {
 
+    private Main() {
+    }
+
     /**
      * Método principal que inicia a execução da aplicação em modo console.
      *
@@ -92,15 +95,22 @@ public class Main {
                 pacientes,
                 especialidades,
                 agendamentos,
-                atendimentoService);
+                atendimentoService,
+                relogio);
 
         Scanner scanner = new Scanner(System.in);
 
+        // Serviços temporários sem auditoria para que os dados iniciais não ocupem a pilha de desfazer.
+        EspecialidadeService seedEspecialidade = new EspecialidadeService(especialidades);
+        ProfissionalService seedProfissional = new ProfissionalService(profissionais, especialidades);
+        PacienteService seedPaciente = new PacienteService(pacientes);
+        AgendamentoService seedAgendamento = new AgendamentoService(agendamentos, geradorCodigo, relogio);
+
         carregarDadosDemonstracao(
-                especialidadeService,
-                profissionalService,
-                pacienteService,
-                agendamentoService,
+                seedEspecialidade,
+                seedProfissional,
+                seedPaciente,
+                seedAgendamento,
                 geradorCodigo,
                 relogio);
 

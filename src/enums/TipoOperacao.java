@@ -17,8 +17,14 @@ public enum TipoOperacao {
     /** Inclusão de uma nova especialidade. */
     CADASTRO_ESPECIALIDADE("Cadastro de especialidade"),
 
+    /** Alteração, inativação ou reativação de uma especialidade. */
+    ALTERACAO_ESPECIALIDADE("Alteração de especialidade"),
+
     /** Inclusão de um novo profissional. */
     CADASTRO_PROFISSIONAL("Cadastro de profissional"),
+
+    /** Alteração de dados, especialidade ou disponibilidade de um profissional. */
+    ALTERACAO_PROFISSIONAL("Alteração de profissional"),
 
     /** Criação de um novo agendamento. */
     AGENDAMENTO_CONSULTA("Agendamento de consulta"),

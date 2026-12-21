@@ -117,18 +117,47 @@ public class PacienteService {
             LocalDate novaDataNascimento,
             String novoTelefone,
             String novoContatoEmergencia) {
+        return alterarDadosPaciente(
+                codigo, novoNome, novaDataNascimento, novoTelefone, novoContatoEmergencia, null);
+    }
+
+    /**
+     * RF02 - Altera os dados cadastrais de um paciente preservando seu código único,
+     * registrando opcionalmente o motivo da alteração no histórico.
+     * Complexidade: O(n).
+     *
+     * @param codigo                código único do paciente a alterar
+     * @param novoNome              novo nome
+     * @param novaDataNascimento    nova data de nascimento
+     * @param novoTelefone          novo telefone fictício
+     * @param novoContatoEmergencia novo contato de emergência opcional (pode ser nulo)
+     * @param motivo                motivo opcional da alteração (pode ser nulo)
+     * @return paciente atualizado
+     * @throws EntidadeNaoEncontradaException se o paciente não existir
+     * @throws IllegalArgumentException       se os novos dados obrigatórios forem inválidos
+     */
+    public Paciente alterarDadosPaciente(
+            String codigo,
+            String novoNome,
+            LocalDate novaDataNascimento,
+            String novoTelefone,
+            String novoContatoEmergencia,
+            String motivo) {
         Paciente paciente = buscarPorCodigo(codigo);
         Paciente estadoAnterior = paciente.criarCopia();
 
         paciente.atualizarDados(novoNome, novaDataNascimento, novoTelefone, novoContatoEmergencia);
 
         if (historicoService != null) {
+            String motivoNormalizado = (motivo == null || motivo.trim().isEmpty())
+                    ? null
+                    : motivo.trim();
             historicoService.registrarOperacao(
                     TipoOperacao.ALTERACAO_PACIENTE,
                     paciente.getCodigo(),
                     "Alteração cadastral do paciente " + paciente.getNome(),
                     true,
-                    null,
+                    motivoNormalizado,
                     estadoAnterior);
         }
 
@@ -206,6 +235,26 @@ public class PacienteService {
      */
     public Paciente obterPorIndice(int indice) {
         return pacientes.obterPorIndice(indice);
+    }
+
+    /**
+     * RF04 - Cria um navegador bidirecional posicionado no primeiro paciente cadastrado.
+     * Complexidade: O(1) para inicializar e para cada avanço ou retorno.
+     *
+     * @return navegador bidirecional iniciando no primeiro paciente
+     */
+    public ListaDuplamenteEncadeada.NavegadorBidirecional<Paciente> criarNavegadorDoInicio() {
+        return pacientes.criarNavegadorDoInicio();
+    }
+
+    /**
+     * RF04 - Cria um navegador bidirecional posicionado no último paciente cadastrado.
+     * Complexidade: O(1) para inicializar e para cada avanço ou retorno.
+     *
+     * @return navegador bidirecional iniciando no último paciente
+     */
+    public ListaDuplamenteEncadeada.NavegadorBidirecional<Paciente> criarNavegadorDoFim() {
+        return pacientes.criarNavegadorDoFim();
     }
 
     /**

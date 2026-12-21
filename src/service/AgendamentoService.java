@@ -2,6 +2,7 @@
 package service;
 
 import enums.TipoOperacao;
+import exception.EntidadeNaoEncontradaException;
 import exception.RegraNegocioException;
 import model.Agendamento;
 import model.Especialidade;
@@ -360,9 +361,7 @@ public class AgendamentoService {
         );
 
         return encontrado.orElseThrow(() ->
-                new RegraNegocioException(
-                        "Agendamento não encontrado: " + codigo
-                )
+                new EntidadeNaoEncontradaException("Agendamento", codigo.trim())
         );
     }
 
@@ -446,6 +445,23 @@ public class AgendamentoService {
         }
 
         return historicoService.consultarUltimaOperacao();
+    }
+
+    /**
+     * Consulta a operação no topo da pilha de forma segura quando o histórico pode estar vazio.
+     *
+     * @return Optional com a operação mais recente, ou vazio se a pilha estiver vazia
+     * @throws RegraNegocioException se o histórico não estiver configurado
+     */
+    public Optional<OperacaoHistorico> consultarUltimaOperacaoOpcional() {
+
+        if (historicoService == null) {
+            throw new RegraNegocioException(
+                    "O serviço de histórico não foi configurado."
+            );
+        }
+
+        return historicoService.consultarUltimaOperacaoOpcional();
     }
 
     /**

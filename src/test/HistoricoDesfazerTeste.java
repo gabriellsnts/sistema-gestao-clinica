@@ -35,6 +35,8 @@ public class HistoricoDesfazerTeste {
         testarOrdemHistorico();
         testarDesfazerSemConfirmacao();
         testarImpedirDesfazerOperacaoNaoReversivel();
+        testarImpedirDesfazerCancelamentoComConflito();
+        testarImpedirDesfazerRemarcacaoComConflito();
 
         System.out.println("\nTodos os testes de desfazer foram aprovados!");
     }
@@ -614,6 +616,67 @@ public class HistoricoDesfazerTeste {
         );
 
         System.out.println("OK - Impedir desfazer operação não reversível");
+    }
+
+    private static void testarImpedirDesfazerCancelamentoComConflito() {
+        ListaDuplamenteEncadeada<Agendamento> lista = new ListaDuplamenteEncadeada<>();
+        RelogioSimulado relogio = new RelogioSimulado(LocalDateTime.of(2026, 12, 19, 10, 0));
+        GeradorCodigo gerador = new GeradorCodigo();
+        HistoricoService historico = new HistoricoService(new Pilha<>(), gerador, relogio);
+        AgendamentoService agService = new AgendamentoService(lista, gerador, relogio, historico);
+
+        Especialidade cardio = new Especialidade("ESP-90", "Cardiologia", null);
+        Profissional medico = new Profissional("PRO-90", "Dr. Carlos", cardio);
+        Paciente p1 = new Paciente("PAC-90", "Alice", LocalDate.of(1990, 1, 10), "79999990090", null);
+        Paciente p2 = new Paciente("PAC-91", "Bruno", LocalDate.of(1991, 2, 20), "79999990091", null);
+        LocalDateTime horario = LocalDateTime.of(2027, 2, 10, 9, 0);
+
+        Agendamento ag1 = agService.agendar(p1, medico, cardio, horario);
+        agService.cancelar(ag1.getCodigo(), "Imprevisto");
+
+        // Ocupa o horário liberado sem empurrar nova operação no topo da pilha de histórico.
+        lista.inserirNoFim(new Agendamento("AG-CONFLITO", p2, medico, cardio, horario));
+
+        boolean bloqueou = false;
+        try {
+            agService.desfazerUltimaOperacao(true);
+        } catch (RegraNegocioException erro) {
+            bloqueou = true;
+        }
+        verificar(bloqueou, "Não deve desfazer cancelamento se o horário já foi ocupado por outro agendamento.");
+        verificar(ag1.getStatus() == StatusAgendamento.CANCELADO, "Agendamento original deve permanecer cancelado.");
+        System.out.println("OK - Impedir desfazer cancelamento com conflito");
+    }
+
+    private static void testarImpedirDesfazerRemarcacaoComConflito() {
+        ListaDuplamenteEncadeada<Agendamento> agendamentos = new ListaDuplamenteEncadeada<>();
+        GeradorCodigo gerador = new GeradorCodigo();
+        RelogioSimulado relogio = new RelogioSimulado(LocalDateTime.of(2026, 12, 19, 10, 0));
+        HistoricoService historico = new HistoricoService(new Pilha<>(), gerador, relogio);
+        AgendamentoService service = new AgendamentoService(agendamentos, gerador, relogio, historico);
+
+        Especialidade neuro = new Especialidade("ESP-92", "Neurologia", null);
+        Profissional medico = new Profissional("PRO-92", "Dra. Sofia", neuro);
+        Paciente p1 = new Paciente("PAC-92", "Carla", LocalDate.of(1992, 3, 15), "79999990092", null);
+        Paciente p2 = new Paciente("PAC-93", "Diego", LocalDate.of(1993, 4, 25), "79999990093", null);
+        LocalDateTime horarioOriginal = LocalDateTime.of(2027, 2, 12, 10, 0);
+        LocalDateTime horarioNovo = LocalDateTime.of(2027, 2, 12, 11, 0);
+
+        Agendamento ag1 = service.agendar(p1, medico, neuro, horarioOriginal);
+        service.reagendar(ag1.getCodigo(), horarioNovo, "Troca de horário");
+
+        // Ocupa o horário original sem empurrar nova operação no topo do histórico.
+        agendamentos.inserirNoFim(new Agendamento("AG-OCUPADO", p2, medico, neuro, horarioOriginal));
+
+        boolean bloqueou = false;
+        try {
+            service.desfazerUltimaOperacao(true);
+        } catch (RegraNegocioException erro) {
+            bloqueou = true;
+        }
+        verificar(bloqueou, "Não deve desfazer remarcação se o horário original foi ocupado.");
+        verificar(ag1.getDataHora().equals(horarioNovo), "Data remarcada deve permanecer inalterada após bloqueio.");
+        System.out.println("OK - Impedir desfazer remarcação com conflito");
     }
 
     /**

@@ -1,11 +1,13 @@
 package ui;
 
+import enums.PerfilAcesso;
 import enums.Prioridade;
 import exception.RegraNegocioException;
 import model.Atendimento;
 import model.OperacaoHistorico;
 import service.AtendimentoService;
 import service.AtendimentoService.ItemFila;
+import service.AutenticacaoService;
 import service.HistoricoService;
 import service.RelatorioService;
 import service.RelatorioService.IndicadoresClinica;
@@ -19,6 +21,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Scanner;
 
+/**
+ * Interface de console para o fluxo de atendimento, filas, histórico/desfazer e relatórios (RF13–RF28).
+ */
 public class MenuAtendimentoConsole {
 
     private final Scanner scanner;
@@ -26,6 +31,7 @@ public class MenuAtendimentoConsole {
     private final HistoricoService historicoService;
     private final RelatorioService relatorioService;
     private final RelogioSimulado relogio;
+    private final AutenticacaoService autenticacaoService;
 
     public MenuAtendimentoConsole(
             Scanner scanner,
@@ -33,6 +39,16 @@ public class MenuAtendimentoConsole {
             HistoricoService historicoService,
             RelatorioService relatorioService,
             RelogioSimulado relogio) {
+        this(scanner, atendimentoService, historicoService, relatorioService, relogio, null);
+    }
+
+    public MenuAtendimentoConsole(
+            Scanner scanner,
+            AtendimentoService atendimentoService,
+            HistoricoService historicoService,
+            RelatorioService relatorioService,
+            RelogioSimulado relogio,
+            AutenticacaoService autenticacaoService) {
         if (scanner == null || atendimentoService == null || historicoService == null
                 || relatorioService == null || relogio == null) {
             throw new IllegalArgumentException("As dependências do MenuAtendimentoConsole são obrigatórias.");
@@ -42,8 +58,12 @@ public class MenuAtendimentoConsole {
         this.historicoService = historicoService;
         this.relatorioService = relatorioService;
         this.relogio = relogio;
+        this.autenticacaoService = autenticacaoService;
     }
 
+    /**
+     * Exibe o loop interativo do módulo de atendimento, filas, histórico e relatórios.
+     */
     public void exibirMenu() {
         int opcao = -1;
         while (opcao != 0) {
@@ -109,12 +129,15 @@ public class MenuAtendimentoConsole {
                 fluxoDesfazerOperacao();
                 break;
             case 11:
+                exigirPerfilCoordenacao();
                 fluxoRelatorioPeriodo();
                 break;
             case 12:
+                exigirPerfilCoordenacao();
                 fluxoIndicadores();
                 break;
             case 13:
+                exigirPerfilCoordenacao();
                 fluxoExportarCsv();
                 break;
             case 14:
@@ -290,6 +313,12 @@ public class MenuAtendimentoConsole {
         int minutos = lerInteiroSeguro();
         relogio.avancarMinutos(minutos);
         System.out.println("Relógio atualizado para: " + relogio.formatarAgora());
+    }
+
+    private void exigirPerfilCoordenacao() {
+        if (autenticacaoService != null) {
+            autenticacaoService.exigirPermissao(PerfilAcesso.COORDENACAO);
+        }
     }
 
     private String lerTexto(String prompt) {

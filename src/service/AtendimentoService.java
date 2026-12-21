@@ -23,6 +23,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Serviço responsável pelo fluxo de atendimento da clínica (RF13–RF22):
+ * chegada, triagem, filas por especialidade e prioridade com política anti-inanição,
+ * chamada, registro de ausências, finalização e consultas de histórico.
+ */
 public class AtendimentoService {
 
     public static final int MAX_CHAMADAS_PRIORITARIAS_SEM_BAIXA = 3;
@@ -63,6 +68,9 @@ public class AtendimentoService {
         this.filasPorEspecialidade = new HashMap<>();
     }
 
+    /**
+     * RF13 - Registra a chegada do paciente, vinculando a um agendamento opcional.
+     */
     public Atendimento registrarChegada(String codigoPaciente, String codigoEspecialidade, String codigoAgendamento) {
         Paciente paciente = buscarPaciente(codigoPaciente);
         if (!paciente.isAtivo()) {
@@ -116,6 +124,9 @@ public class AtendimentoService {
         return atendimento;
     }
 
+    /**
+     * RF14/RF15 - Realiza a triagem administrativa e insere o paciente na fila da especialidade.
+     */
     public Atendimento realizarTriagemEEnfileirar(String codigoAtendimento, Prioridade prioridade) {
         if (prioridade == null) {
             throw new RegraNegocioException("A prioridade da triagem é obrigatória.");
@@ -145,6 +156,9 @@ public class AtendimentoService {
         return atendimento;
     }
 
+    /**
+     * RF17 - Lista a fila de espera da especialidade na ordem efetiva de chamada (com política anti-inanição).
+     */
     public List<ItemFila> consultarFilaPorEspecialidade(String codigoEspecialidade) {
         Especialidade especialidade = buscarEspecialidade(codigoEspecialidade);
         FilaEspecialidade fila = filasPorEspecialidade.get(especialidade.getCodigo());
@@ -160,6 +174,9 @@ public class AtendimentoService {
         return List.copyOf(itens);
     }
 
+    /**
+     * RF16/RF18 - Chama o próximo paciente da fila da especialidade respeitando prioridade e anti-inanição.
+     */
     public Atendimento chamarProximoPaciente(String codigoEspecialidade, String codigoProfissional) {
         Especialidade especialidade = buscarEspecialidade(codigoEspecialidade);
         Profissional profissional = buscarProfissional(codigoProfissional);
@@ -193,6 +210,9 @@ public class AtendimentoService {
         return proximo;
     }
 
+    /**
+     * RF19 - Registra ausência na chamada, retornando à fila na 1ª ausência ou encerrando na 2ª.
+     */
     public Atendimento registrarAusencia(String codigoAtendimento) {
         Atendimento atendimento = buscarAtendimento(codigoAtendimento);
         if (atendimento.getStatus() != StatusAtendimento.EM_ATENDIMENTO) {
@@ -231,6 +251,9 @@ public class AtendimentoService {
         return atendimento;
     }
 
+    /**
+     * RF20 - Finaliza um atendimento em andamento com observação administrativa obrigatória.
+     */
     public Atendimento finalizarAtendimento(String codigoAtendimento, String observacaoAdministrativa) {
         Atendimento atendimento = buscarAtendimento(codigoAtendimento);
         if (atendimento.getStatus() != StatusAtendimento.EM_ATENDIMENTO) {
@@ -258,6 +281,9 @@ public class AtendimentoService {
         return atendimento;
     }
 
+    /**
+     * RF21 - Consulta o histórico de atendimentos de um paciente (inclusive inativo) em ordem cronológica.
+     */
     public List<Atendimento> consultarHistoricoPaciente(String codigoPaciente) {
         Paciente paciente = buscarPaciente(codigoPaciente);
         List<Atendimento> encontrados = new ArrayList<>(atendimentos.buscarTodos(a -> a.getPaciente().equals(paciente)));
@@ -265,6 +291,9 @@ public class AtendimentoService {
         return List.copyOf(encontrados);
     }
 
+    /**
+     * RF22 - Busca atendimentos filtrando opcionalmente por período, profissional e especialidade.
+     */
     public List<Atendimento> buscarAtendimentos(
             LocalDate dataInicio,
             LocalDate dataFim,

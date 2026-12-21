@@ -3,6 +3,7 @@ package ui;
 import exception.RegraNegocioException;
 import model.Paciente;
 import service.PacienteService;
+import structures.ListaDuplamenteEncadeada.NavegadorBidirecional;
 import util.FormatadorDataHora;
 import util.GeradorCodigo;
 
@@ -106,6 +107,8 @@ public class MenuPaciente {
         if (codigo.isEmpty()) {
             codigo = geradorCodigo.gerarProximo("PAC");
             System.out.println("Código gerado: " + codigo);
+        } else {
+            sincronizarCodigoManual("PAC", codigo);
         }
 
         System.out.print("Nome completo: ");
@@ -161,8 +164,11 @@ public class MenuPaciente {
             contatoEmergencia = textoEmergencia;
         }
 
+        System.out.print("Motivo da alteração (opcional, Enter para omitir): ");
+        String motivo = scanner.nextLine();
+
         Paciente atualizado = pacienteService.alterarDadosPaciente(
-                atual.getCodigo(), nome, dataNascimento, telefone, contatoEmergencia);
+                atual.getCodigo(), nome, dataNascimento, telefone, contatoEmergencia, motivo);
         System.out.println("Dados cadastrais atualizados com sucesso!");
         exibirDetalhes(atualizado);
     }
@@ -215,13 +221,13 @@ public class MenuPaciente {
             return;
         }
 
-        int indice = 0;
+        NavegadorBidirecional<Paciente> navegador = pacienteService.criarNavegadorDoInicio();
         boolean navegando = true;
         while (navegando) {
-            total = pacienteService.quantidadeTotal();
-            Paciente atual = pacienteService.obterPorIndice(indice);
+            Paciente atual = navegador.atual();
+            int posicao = navegador.indiceAtual() + 1;
 
-            System.out.println("\n--- NAVEGAÇÃO BIDIRECIONAL [" + (indice + 1) + "/" + total + "] ---");
+            System.out.println("\n--- NAVEGAÇÃO BIDIRECIONAL [" + posicao + "/" + total + "] ---");
             exibirDetalhes(atual);
             System.out.println("[P] Próximo | [A] Anterior | [I] Primeiro | [U] Último | [S] Sair");
             System.out.print("Comando: ");
@@ -229,24 +235,24 @@ public class MenuPaciente {
 
             switch (comando) {
                 case "P":
-                    if (indice < total - 1) {
-                        indice++;
+                    if (navegador.temProximo()) {
+                        navegador.avancar();
                     } else {
                         System.out.println("Você já está no último paciente da lista.");
                     }
                     break;
                 case "A":
-                    if (indice > 0) {
-                        indice--;
+                    if (navegador.temAnterior()) {
+                        navegador.voltar();
                     } else {
                         System.out.println("Você já está no primeiro paciente da lista.");
                     }
                     break;
                 case "I":
-                    indice = 0;
+                    navegador = pacienteService.criarNavegadorDoInicio();
                     break;
                 case "U":
-                    indice = total - 1;
+                    navegador = pacienteService.criarNavegadorDoFim();
                     break;
                 case "S":
                     navegando = false;
@@ -279,6 +285,21 @@ public class MenuPaciente {
                 + " | Tel: " + paciente.getTelefone()
                 + " | Emergência: " + emergencia
                 + " | Status: " + (paciente.isAtivo() ? "Ativo" : "Inativo"));
+    }
+
+    private void sincronizarCodigoManual(String prefixo, String codigo) {
+        String esperado = prefixo.toUpperCase() + "-";
+        String normalizado = codigo.trim().toUpperCase();
+        if (normalizado.startsWith(esperado)) {
+            try {
+                int numero = Integer.parseInt(normalizado.substring(esperado.length()));
+                if (numero > 0) {
+                    geradorCodigo.sincronizarContador(prefixo, numero);
+                }
+            } catch (NumberFormatException ignorado) {
+                // Código manual fora do padrão numérico não altera o contador automático.
+            }
+        }
     }
 
     private String lerComPadrao(String padrao) {

@@ -33,6 +33,15 @@ public class MenuAtendimentoConsole {
     private final RelogioSimulado relogio;
     private final AutenticacaoService autenticacaoService;
 
+    /**
+     * Inicializa o menu sem controle de perfil de acesso (acesso livre).
+     *
+     * @param scanner            leitor compartilhado de console
+     * @param atendimentoService serviço de atendimentos e filas
+     * @param historicoService   serviço de pilha de histórico e desfazer
+     * @param relatorioService   serviço de relatórios e indicadores
+     * @param relogio            relógio simulado do sistema
+     */
     public MenuAtendimentoConsole(
             Scanner scanner,
             AtendimentoService atendimentoService,
@@ -42,6 +51,16 @@ public class MenuAtendimentoConsole {
         this(scanner, atendimentoService, historicoService, relatorioService, relogio, null);
     }
 
+    /**
+     * Inicializa o menu com controle opcional de permissões por perfil.
+     *
+     * @param scanner             leitor compartilhado de console
+     * @param atendimentoService  serviço de atendimentos e filas
+     * @param historicoService    serviço de pilha de histórico e desfazer
+     * @param relatorioService    serviço de relatórios e indicadores
+     * @param relogio             relógio simulado do sistema
+     * @param autenticacaoService serviço de autenticação (pode ser nulo)
+     */
     public MenuAtendimentoConsole(
             Scanner scanner,
             AtendimentoService atendimentoService,
@@ -261,9 +280,20 @@ public class MenuAtendimentoConsole {
             System.out.println("Nenhuma operação registrada na pilha de histórico.");
             return;
         }
-        System.out.println("--- Histórico de Operações (do topo para a base) ---");
+        String codigoTopo = historicoService.consultarUltimaOperacaoOpcional()
+                .map(OperacaoHistorico::getCodigo)
+                .orElse(null);
+
+        System.out.println("--- Histórico de Operações (mais recente primeiro) ---");
         for (OperacaoHistorico op : operacoes) {
-            System.out.println(op);
+            StringBuilder linha = new StringBuilder(op.toString());
+            if (op.getCodigo().equals(codigoTopo)) {
+                linha.append(" [TOPO DA PILHA]");
+            }
+            if (historicoService.foiDesfeita(op.getCodigo())) {
+                linha.append(" [DESFEITA]");
+            }
+            System.out.println(linha);
         }
     }
 

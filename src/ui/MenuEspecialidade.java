@@ -100,6 +100,8 @@ public class MenuEspecialidade {
         if (codigo.isEmpty()) {
             codigo = geradorCodigo.gerarProximo("ESP");
             System.out.println("Código gerado: " + codigo);
+        } else {
+            sincronizarCodigoManual("ESP", codigo);
         }
 
         System.out.print("Nome da especialidade: ");
@@ -180,6 +182,21 @@ public class MenuEspecialidade {
     private void exibirDetalhes(Especialidade esp) {
         String desc = esp.getDescricao() == null ? "-" : esp.getDescricao();
         System.out.println("  " + esp + " | Descrição: " + desc);
+    }
+
+    private void sincronizarCodigoManual(String prefixo, String codigo) {
+        String esperado = prefixo.toUpperCase() + "-";
+        String normalizado = codigo.trim().toUpperCase();
+        if (normalizado.startsWith(esperado)) {
+            try {
+                int numero = Integer.parseInt(normalizado.substring(esperado.length()));
+                if (numero > 0) {
+                    geradorCodigo.sincronizarContador(prefixo, numero);
+                }
+            } catch (NumberFormatException ignorado) {
+                // Código manual fora do padrão numérico não altera o contador automático.
+            }
+        }
     }
 
     private int lerInteiro() {
